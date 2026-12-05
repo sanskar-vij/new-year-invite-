@@ -169,31 +169,29 @@ export default function RsvpPage({ active }: { active: boolean }) {
 
   return (
     <PageShell pageKey="rsvp" active={active} fireworks={0.8}>
-      {/* pine forest and cabin anchored to bottom with synced chimney smoke */}
+      {/* pine forest and cabin anchored to bottom with warm hearth & synced chimney smoke */}
       <Layer depth={1}>
         <div
           className="pointer-events-none absolute inset-x-0"
           style={{ bottom: `${forestBottom}cqw`, height: '126cqw' }}
         >
           <SceneImage src={assets.scenes.forestRsvp} top={0} height={126} position="center 100%" />
+          <span
+            key={hearthKey}
+            aria-hidden="true"
+            className={
+              hearthKey > 0
+                ? 'glow-screen hearth-glow is-stoked pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full'
+                : 'glow-screen hearth-glow pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full'
+            }
+            style={{ left: '74.5cqw', top: '72.5cqw', width: '32cqw', height: '20cqw' }}
+          />
           <ChimneySmoke x={82.6} y={58.5} scale={0.95} active={active} />
         </div>
       </Layer>
-      {/* warm hearth over the forest lodge cabin blended directly onto the card */}
-      <div
-        className="pointer-events-none absolute inset-x-0"
-        style={{ bottom: `${forestBottom}cqw`, height: '126cqw' }}
-        aria-hidden="true"
-      >
-        <span
-          key={hearthKey}
-          className={hearthKey > 0 ? 'cabin-hearth-glow is-stoked absolute' : 'cabin-hearth-glow absolute'}
-          style={{ left: '78cqw', top: '76cqw', width: '28cqw', height: '18cqw' }}
-        />
-      </div>
       {/* keeps the closing message readable on the snow */}
       <div
-        className="absolute inset-x-0 bottom-0"
+        className="pointer-events-none absolute inset-x-0 bottom-0"
         style={{ height: '56cqw', background: 'linear-gradient(to top, rgba(4,10,24,0.86), rgba(4,10,24,0))' }}
       />
       <PineBranches width={pineWidth} />
@@ -208,19 +206,19 @@ export default function RsvpPage({ active }: { active: boolean }) {
             aria-label="Tap cozy forest cabin"
             title="Tap the cabin"
             className="interactive-lantern absolute rounded-[3cqw] border-0 bg-transparent p-0"
-            style={{ left: '61cqw', bottom: `${Math.max(10, forestBottom + 32)}cqw`, width: '32cqw', height: '26cqw' }}
+            style={{ left: '64cqw', bottom: `${Math.max(37, forestBottom + 50)}cqw`, width: '24cqw', height: '12cqw' }}
           />
           {cabinToast && (
             <div
               key={cabinToast}
               aria-live="polite"
-              className="anim-toast-rise pointer-events-none absolute whitespace-nowrap rounded-full px-[3.2cqw] py-[0.8cqw] t-caps"
+              className="anim-toast-rise pointer-events-none absolute z-20 -translate-x-1/2 whitespace-nowrap rounded-full px-[3.2cqw] py-[0.8cqw] t-caps"
               style={{
                 left: '50%',
-                bottom: `${Math.max(36, forestBottom + 52)}cqw`,
+                top: `${lerp(153, 127, t)}cqw`,
                 fontSize: '2.3cqw',
                 color: 'var(--gold-100)',
-                background: 'rgba(8, 20, 44, 0.88)',
+                background: 'rgba(8, 20, 44, 0.92)',
                 border: '0.22cqw solid rgba(236, 210, 138, 0.55)',
               }}
             >

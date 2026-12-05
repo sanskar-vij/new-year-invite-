@@ -104,14 +104,12 @@ export function useAudio(): SoundApi {
     window.addEventListener('blur', onBlur);
     window.addEventListener('pagehide', onClose);
     window.addEventListener('beforeunload', onClose);
-    window.addEventListener('unload', onClose);
 
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('pagehide', onClose);
       window.removeEventListener('beforeunload', onClose);
-      window.removeEventListener('unload', onClose);
       stopSong(true);
       if (songRef.current) {
         songRef.current.removeAttribute('src');

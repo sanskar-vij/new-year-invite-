@@ -16,6 +16,12 @@ interface Props {
   onEnter?: () => void;
 }
 
+const TREE_TWINKLE_LEFT =
+  'radial-gradient(24cqw 48cqw at 10cqw 138cqw, #000 0%, rgba(0,0,0,0.65) 55%, rgba(0,0,0,0) 100%), radial-gradient(22cqw 34cqw at 10cqw 24cqw, #000 0%, rgba(0,0,0,0.5) 55%, rgba(0,0,0,0) 100%)';
+
+const TREE_TWINKLE_RIGHT =
+  'radial-gradient(24cqw 48cqw at 90cqw 136cqw, #000 0%, rgba(0,0,0,0.65) 55%, rgba(0,0,0,0) 100%), radial-gradient(22cqw 34cqw at 90cqw 26cqw, #000 0%, rgba(0,0,0,0.5) 55%, rgba(0,0,0,0) 100%)';
+
 const LANTERN_GLOWS = [
   { x: 11.5, y: 86.6, size: 17, delay: '0s', dur: '2.6s' },
   { x: 50.0, y: 87.0, size: 17, delay: '-0.8s', dur: '3.1s' },
@@ -86,6 +92,38 @@ export default function EntryPage({ active, opened = false, onEnter }: Props) {
           }}
         />
         <ChimneySmoke x={54.5} y={100.5} scale={0.58} active={active} />
+        {/* Twinkling fairy lights woven into the snowy pine trees */}
+        <img
+          src={assets.scenes.entryGate}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="glow-screen entry-tree-twinkle pointer-events-none absolute left-0 top-0 select-none"
+          style={{
+            width: '100cqw',
+            height: '178cqw',
+            objectFit: 'cover',
+            objectPosition: 'center top',
+            WebkitMaskImage: TREE_TWINKLE_LEFT,
+            maskImage: TREE_TWINKLE_LEFT,
+          }}
+        />
+        <img
+          src={assets.scenes.entryGate}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="glow-screen entry-tree-twinkle pointer-events-none absolute left-0 top-0 select-none"
+          style={{
+            width: '100cqw',
+            height: '178cqw',
+            objectFit: 'cover',
+            objectPosition: 'center top',
+            animationDelay: '-1.4s',
+            WebkitMaskImage: TREE_TWINKLE_RIGHT,
+            maskImage: TREE_TWINKLE_RIGHT,
+          }}
+        />
       </Layer>
 
       {/* Live warm candlelight halos centered cleanly inside each archway & path lantern */}

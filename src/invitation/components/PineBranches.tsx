@@ -7,31 +7,63 @@ interface Props {
   width?: number;
 }
 
+const NEEDLE_GLINTS = [
+  { x: 24, y: 28, delay: '0s' },
+  { x: 52, y: 42, delay: '-1.4s' },
+  { x: 38, y: 66, delay: '-2.7s' },
+];
+
 /**
  * Snow-laden pine branches hanging into the two top corners.
- * Transparent artwork: the stars and fireworks show through the gaps between the needles.
- * One asset, mirrored for the right corner — move or scale either side independently.
+ * Gently sways in the winter breeze with twinkling frost glints along the needles.
  */
 export default function PineBranches({ width = 66 }: Props) {
-  const branch: CSSProperties = {
+  const height = (width * 2) / 3;
+  const branchWrap: CSSProperties = {
     top: '-2cqw',
     width: `${width}cqw`,
-    height: `${(width * 2) / 3}cqw`,
-    objectFit: 'cover',
-    filter: 'drop-shadow(0 1cqw 2cqw rgba(0, 0, 0, 0.35))',
+    height: `${height}cqw`,
   };
+  const renderBranch = (side: 'left' | 'right') => (
+    <div
+      key={side}
+      className={
+        side === 'left'
+          ? 'pine-sway-left pointer-events-none absolute'
+          : 'pine-sway-right pointer-events-none absolute'
+      }
+      style={{
+        ...branchWrap,
+        ...(side === 'left' ? { left: '-2cqw' } : { right: '-2cqw' }),
+      }}
+    >
+      <Cutout
+        src={assets.architecture.pineBranches}
+        className="h-full w-full"
+        style={{
+          objectFit: 'cover',
+          filter: 'drop-shadow(0 1cqw 2cqw rgba(0, 0, 0, 0.35))',
+        }}
+      />
+      {NEEDLE_GLINTS.map((g, idx) => (
+        <span
+          key={idx}
+          aria-hidden="true"
+          className="pine-glint pointer-events-none absolute rounded-full"
+          style={{
+            left: `${g.x}%`,
+            top: `${g.y}%`,
+            animationDelay: side === 'right' ? `${parseFloat(g.delay) - 0.9}s` : g.delay,
+          }}
+        />
+      ))}
+    </div>
+  );
+
   return (
     <>
-      <Cutout
-        src={assets.architecture.pineBranches}
-        className="pine-sway-left absolute"
-        style={{ ...branch, left: '-2cqw' }}
-      />
-      <Cutout
-        src={assets.architecture.pineBranches}
-        className="pine-sway-right absolute"
-        style={{ ...branch, right: '-2cqw' }}
-      />
+      {renderBranch('left')}
+      {renderBranch('right')}
     </>
   );
 }

@@ -485,7 +485,9 @@ export default function PageStage() {
               onClick={() => go(prev)}
               aria-label={`Previous page: ${LABELS[prev]}`}
             >
-              <PrevPage active={false} settled={false} opened={opened} />
+              <div inert className="pointer-events-none h-full w-full">
+                <PrevPage active={false} settled={false} opened={opened} />
+              </div>
             </button>
           )}
           {size.showNeighbours && NextPage && next !== null && (
@@ -497,7 +499,9 @@ export default function PageStage() {
               onClick={() => go(next)}
               aria-label={`Next page: ${LABELS[next]}`}
             >
-              <NextPage active={false} settled={false} opened={opened} />
+              <div inert className="pointer-events-none h-full w-full">
+                <NextPage active={false} settled={false} opened={opened} />
+              </div>
             </button>
           )}
 
@@ -536,6 +540,7 @@ export default function PageStage() {
                     ref={isReveal ? revealClipRef : isBase ? baseLayerRef : undefined}
                     className={roleClass}
                     style={slotStyle}
+                    inert={!isBase && !isReveal ? true : undefined}
                     aria-hidden={!isBase && !isReveal ? true : turn ? !isReveal : false}
                   >
                     <Page

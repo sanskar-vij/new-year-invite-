@@ -92,17 +92,18 @@ export default function DetailsPage({ active }: { active: boolean }) {
   const scenePosPct = lerp(55, 48, t);
   const scriptBottomY = lerp(50.5, 37, t);
   const smokeY = sceneTop + (37.15 - (75 - sceneHeight) * (scenePosPct / 100));
+  const hearthY = sceneTop + (48.0 - (75 - sceneHeight) * (scenePosPct / 100));
   const sceneBottom = sceneTop + sceneHeight;
   const rowFontSize = lerp(4.0, 3.65, t);
   const rowPadY = lerp(1.5, 1.1, t);
   const row1Top = sceneBottom + lerp(6.5, 5.2, t);
   const row2Top = row1Top + lerp(16.5, 14.2, t);
-  const row3Top = row2Top + lerp(11.6, 10.0, t);
+  const row3Top = row2Top + lerp(13.2, 11.8, t);
   const rowTops = [row1Top, row2Top, row3Top];
-  const feedbackTop = row3Top + lerp(21.0, 18.2, t);
-  const dividerTop = feedbackTop + lerp(6.8, 5.6, t);
-  const taglineTop = dividerTop + lerp(4.6, 3.6, t);
-  const taglineBottom = taglineTop + lerp(10.0, 8.6, t);
+  const feedbackTop = row3Top + lerp(17.5, 16.5, t);
+  const dividerTop = feedbackTop + lerp(5.8, 5.6, t);
+  const taglineTop = dividerTop + lerp(4.4, 3.6, t);
+  const taglineBottom = taglineTop + lerp(9.2, 8.6, t);
   const timelineTop = Math.max(20, Math.min(96, row1Top - 22));
   const badges: Record<string, string> = {
     calendar: 'Save',
@@ -123,6 +124,11 @@ export default function DetailsPage({ active }: { active: boolean }) {
           height={sceneHeight}
           fade="both"
           position={`center ${scenePosPct.toFixed(1)}%`}
+        />
+        <span
+          aria-hidden="true"
+          className="glow-screen hearth-glow pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full"
+          style={{ left: '58.8cqw', top: `${hearthY}cqw`, width: '24cqw', height: '14cqw' }}
         />
         <ChimneySmoke x={64.4} y={smokeY} scale={lerp(0.72, 0.58, t)} active={active} />
       </Layer>

@@ -532,31 +532,173 @@ button {
 
 .pine-sway-left {
   transform-origin: 0% 0%;
-  animation: pine-sway-l 7.5s ease-in-out infinite alternate;
+  animation: pine-sway-l 6.4s ease-in-out infinite alternate;
 }
 
 .pine-sway-right {
   transform-origin: 100% 0%;
-  animation: pine-sway-r 7.5s ease-in-out -2.6s infinite alternate;
+  animation: pine-sway-r 7.1s ease-in-out -2.6s infinite alternate;
 }
 
 @keyframes pine-sway-l {
   from {
-    transform: rotate(-0.7deg);
+    transform: rotate(-1.6deg) translate3d(-0.35cqw, 0, 0);
   }
 
   to {
-    transform: rotate(0.9deg);
+    transform: rotate(1.7deg) translate3d(0.45cqw, 0.35cqw, 0);
   }
 }
 
 @keyframes pine-sway-r {
   from {
-    transform: scaleX(-1) rotate(-0.7deg);
+    transform: scaleX(-1) rotate(-1.6deg) translate3d(-0.35cqw, 0, 0);
   }
 
   to {
-    transform: scaleX(-1) rotate(0.9deg);
+    transform: scaleX(-1) rotate(1.7deg) translate3d(0.45cqw, 0.35cqw, 0);
+  }
+}
+
+.pine-glint {
+  width: 2.4cqw;
+  height: 2.4cqw;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 252, 236, 0.95) 0%, rgba(255, 234, 178, 0.4) 40%, rgba(255, 234, 178, 0) 75%);
+  animation: pine-glint 3.4s ease-in-out infinite alternate;
+}
+
+@keyframes pine-glint {
+  0%, 35% {
+    opacity: 0.12;
+    transform: translate(-50%, -50%) scale(0.65);
+  }
+
+  70% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(1.25);
+  }
+
+  100% {
+    opacity: 0.3;
+    transform: translate(-50%, -50%) scale(0.85);
+  }
+}
+
+.entry-tree-twinkle {
+  animation: tree-twinkle 2.9s ease-in-out infinite alternate;
+}
+
+@keyframes tree-twinkle {
+  0% {
+    opacity: 0.12;
+  }
+
+  50% {
+    opacity: 0.56;
+  }
+
+  100% {
+    opacity: 0.24;
+  }
+}
+
+.fire-flame-dance {
+  animation: fire-dance 1.35s ease-in-out infinite alternate;
+}
+
+@keyframes fire-dance {
+  0% {
+    opacity: 0.28;
+    transform: scaleX(0.97) scaleY(0.96) skewX(-1.6deg);
+  }
+
+  35% {
+    opacity: 0.7;
+    transform: scaleX(1.03) scaleY(1.08) skewX(1.4deg);
+  }
+
+  70% {
+    opacity: 0.42;
+    transform: scaleX(0.99) scaleY(1.02) skewX(-0.9deg);
+  }
+
+  100% {
+    opacity: 0.74;
+    transform: scaleX(1.02) scaleY(1.07) skewX(1.2deg);
+  }
+}
+
+.fire-snow-glow {
+  background: radial-gradient(circle,
+      rgba(255, 192, 92, 0.46) 0%,
+      rgba(255, 136, 46, 0.2) 45%,
+      rgba(240, 102, 24, 0) 76%);
+  animation: fire-snow-pulse 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes fire-snow-pulse {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.94);
+  }
+
+  50% {
+    opacity: 0.88;
+    transform: scale(1.06);
+  }
+
+  100% {
+    opacity: 0.6;
+    transform: scale(0.99);
+  }
+}
+
+.hearth-glow {
+  background: radial-gradient(circle,
+      rgba(255, 198, 104, 0.36) 0%,
+      rgba(255, 148, 56, 0.14) 48%,
+      rgba(245, 118, 32, 0) 78%);
+  animation: hearth-flicker 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes hearth-flicker {
+  0% {
+    opacity: 0.32;
+    transform: scale(0.95);
+  }
+
+  45% {
+    opacity: 0.72;
+    transform: scale(1.05);
+  }
+
+  100% {
+    opacity: 0.48;
+    transform: scale(1);
+  }
+}
+
+.hearth-glow.is-stoked {
+  animation:
+    hearth-stoke 1.1s ease-out,
+    hearth-flicker 2.4s ease-in-out 1.1s infinite alternate;
+}
+
+@keyframes hearth-stoke {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+
+  35% {
+    opacity: 1;
+    transform: scale(1.24);
+  }
+
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
   }
 }
 
@@ -1010,10 +1152,10 @@ button {
 /* ───────────── Interactive entry plaque, blur veil, panels & controls ───────────── */
 [data-no-drag],
 .entry-plaque-hotspot,
-.interactive-chip,
 .interactive-row,
 .interactive-panel,
-.interactive-lantern {
+.interactive-lantern,
+.rsvp-crest-btn {
   pointer-events: auto;
 }
 
@@ -1064,9 +1206,9 @@ button {
 }
 
 .entry-plaque-hotspot:focus-visible,
-.interactive-chip:focus-visible,
 .interactive-row:focus-visible,
 .interactive-lantern:focus-visible,
+.rsvp-crest-btn:focus-visible,
 .rsvp-input:focus-visible {
   outline: 2px solid var(--gold-300);
   outline-offset: 2px;
@@ -1313,28 +1455,32 @@ button {
   }
 }
 
-.interactive-chip {
-  background: rgba(6, 16, 38, 0.72);
-  border: 1px solid rgba(236, 210, 138, 0.36);
+.anim-toast-rise {
+  animation: toast-rise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.05);
+}
+
+@keyframes toast-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.8cqw) scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.saved-pass-card {
+  border-color: rgba(236, 210, 138, 0.68);
   box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.42),
-    inset 0 0 0 1px rgba(255, 244, 214, 0.06);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition:
-    transform 0.2s ease,
-    border-color 0.2s ease,
-    background 0.2s ease;
+    0 20px 44px rgba(0, 0, 0, 0.68),
+    0 0 28px rgba(236, 210, 138, 0.16),
+    inset 0 0 0 1px rgba(251, 241, 207, 0.14);
 }
 
-.interactive-chip:hover {
-  border-color: rgba(236, 210, 138, 0.72);
-  background: rgba(10, 24, 54, 0.84);
-  transform: translateY(-1px);
-}
-
-.interactive-chip:active {
-  transform: scale(0.98);
+.rsvp-crest-btn {
+  cursor: pointer;
 }
 
 .interactive-row {
@@ -1481,6 +1627,8 @@ button {
   .stars-b,
   .stars-c,
   .shooting-star,
+  .shooting-star-a,
+  .shooting-star-b,
   .sparkle,
   .lantern-glow,
   .lantern-sway,
@@ -1496,7 +1644,15 @@ button {
   .lights-breathe,
   .pine-sway-left,
   .pine-sway-right,
+  .pine-glint,
+  .entry-tree-twinkle,
+  .fire-flame-dance,
+  .fire-snow-glow,
+  .hearth-glow,
+  .hearth-glow.is-stoked,
   .rsvp-frame-glow,
+  .year-turn-flash,
+  .anim-toast-rise,
   .anim-float-soft,
   .anim-title-glow,
   .anim-icon-bob,

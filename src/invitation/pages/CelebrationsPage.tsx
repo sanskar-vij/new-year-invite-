@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { cn } from '../../utils/cn';
 import { assets } from '../assets';
+import BonfireEffect from '../components/BonfireEffect';
 import CornerOrnaments from '../components/CornerOrnaments';
 import Divider from '../components/Divider';
 import { emitFireworkBurst } from '../components/Fireworks';
@@ -84,9 +85,15 @@ export default function CelebrationsPage({ active }: { active: boolean }) {
     <PageShell pageKey="celebrations" active={active} fireworks={0.85}>
       <StringLights top={lightsTop} />
       <CornerOrnaments corners={['tl', 'tr']} width={topCornerW} />
-      {/* bonfire anchored at the bottom so it remains visible across all responsive aspect ratios */}
+      {/* bonfire anchored at the bottom with live dancing flames & rising embers */}
       <Layer depth={1}>
-        <SceneImage src={assets.scenes.bonfire} bottom={0} height={bonfireHeight} position="center bottom" />
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0"
+          style={{ height: `${bonfireHeight}cqw` }}
+        >
+          <SceneImage src={assets.scenes.bonfire} top={0} height={bonfireHeight} position="center bottom" />
+          <BonfireEffect height={bonfireHeight} active={active} />
+        </div>
       </Layer>
       <div className="page-fit">
         <Layer depth={6}>

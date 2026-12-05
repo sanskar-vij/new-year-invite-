@@ -45,10 +45,15 @@ export default function WelcomePage({ active, settled = true }: { active: boolea
 
   return (
     <PageShell pageKey="cover" active={active}>
-      {/* snowy cabin & locked chimney smoke */}
+      {/* snowy cabin, warm fireplace windows & locked chimney smoke */}
       <Layer depth={1}>
         <div className="pointer-events-none absolute left-0 w-full" style={{ top: `${sceneTop}cqw`, height: '182cqw' }}>
           <SceneImage src={assets.scenes.cabinHero} top={0} height={182} position="center 0%" />
+          <span
+            aria-hidden="true"
+            className="glow-screen hearth-glow pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full"
+            style={{ left: '44%', top: '111cqw', width: '48cqw', height: '32cqw' }}
+          />
           <ChimneySmoke x={65.9} y={75.2} scale={1.15} active={active} />
         </div>
       </Layer>
