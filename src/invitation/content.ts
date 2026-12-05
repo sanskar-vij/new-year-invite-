@@ -88,6 +88,8 @@ export const content = {
     phone: '+1 98765 43210',
     email: 'info@wintersplendor.com',
     closing: ['With warm regards,', 'The Wilson Family'],
+    creditLabel: 'Designed by Patrika Studio',
+    creditUrl: 'https://patrikastudio.com/',
   },
   nav: {
     labels: ['Entry', 'Welcome', 'Event Details', 'Celebrations', 'RSVP'],

@@ -67,7 +67,7 @@ function loadRsvp(): RsvpRecord | null {
 export default function RsvpPage({ active }: { active: boolean }) {
   const c = content.rsvp;
   const { sparkle, sealBreak } = useSound();
-  const { compact: t } = useStageSize();
+  const { compact: t, pw, ph } = useStageSize();
   const [saved, setSaved] = useState<RsvpRecord | null>(loadRsvp);
   const [formOpen, setFormOpen] = useState(false);
   const [status, setStatus] = useState<RsvpStatus>(saved?.status ?? 'attending');
@@ -163,9 +163,15 @@ export default function RsvpPage({ active }: { active: boolean }) {
   const chipsTop = lerp(76, 56.5, t);
   const copiedTop = lerp(99, 77, t);
   const cardTop = lerp(106, 82, t);
-  const closingTop = lerp(185, 141, t);
+  const closingTop = lerp(172, 134, t);
+  const creditTop = closingTop + lerp(20, 17.5, t);
   const forestBottom = lerp(0, -14, t);
   const cornerWidth = lerp(30, 23, t);
+  const pageCqwH = pw > 0 ? (ph / pw) * 100 : 187.5;
+  const cabBottom = Math.max(43, forestBottom + 52);
+  const cabHeight = 10;
+  const cabTop = pageCqwH - cabBottom - cabHeight;
+  const cabinToastTop = cabTop - (cardTop + 37) >= 9 ? cabTop - 7.5 : cabTop + cabHeight + 1.5;
 
   return (
     <PageShell pageKey="rsvp" active={active} fireworks={0.8}>
@@ -206,7 +212,7 @@ export default function RsvpPage({ active }: { active: boolean }) {
             aria-label="Tap cozy forest cabin"
             title="Tap the cabin"
             className="interactive-lantern absolute rounded-[3cqw] border-0 bg-transparent p-0"
-            style={{ left: '64cqw', bottom: `${Math.max(37, forestBottom + 50)}cqw`, width: '24cqw', height: '12cqw' }}
+            style={{ left: '64cqw', bottom: `${cabBottom}cqw`, width: '24cqw', height: `${cabHeight}cqw` }}
           />
           {cabinToast && (
             <div
@@ -215,7 +221,7 @@ export default function RsvpPage({ active }: { active: boolean }) {
               className="anim-toast-rise pointer-events-none absolute z-20 -translate-x-1/2 whitespace-nowrap rounded-full px-[3.2cqw] py-[0.8cqw] t-caps"
               style={{
                 left: '50%',
-                top: `${lerp(153, 127, t)}cqw`,
+                top: `${cabinToastTop}cqw`,
                 fontSize: '2.3cqw',
                 color: 'var(--gold-100)',
                 background: 'rgba(8, 20, 44, 0.92)',
@@ -426,7 +432,31 @@ export default function RsvpPage({ active }: { active: boolean }) {
             )}
           </div>
 
-          <Script top={closingTop} size={lerp(7.4, 6.6, t)} lines={[...c.closing]} lineHeight={1.4} />
+          <Script top={closingTop} size={lerp(7.1, 6.2, t)} lines={[...c.closing]} lineHeight={1.38} />
+          <div className="pointer-events-none absolute inset-x-0 flex justify-center" style={{ top: `${creditTop}cqw` }}>
+            <a
+              href={c.creditUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-no-drag=""
+              onClick={() => sparkle()}
+              aria-label={`${c.creditLabel} (opens in a new tab)`}
+              className="interactive-row pointer-events-auto inline-flex items-center gap-[1.2cqw] rounded-full px-[3.2cqw] py-[0.85cqw] t-caps no-underline"
+              style={{
+                fontSize: `${lerp(2.15, 2.05, t)}cqw`,
+                letterSpacing: '0.14em',
+                color: 'var(--gold-100)',
+                background: 'rgba(6, 15, 36, 0.86)',
+                border: '0.22cqw solid rgba(236, 210, 138, 0.45)',
+                boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)',
+              }}
+            >
+              <span>{c.creditLabel}</span>
+              <span aria-hidden="true" style={{ color: 'var(--gold-300)' }}>
+                ↗
+              </span>
+            </a>
+          </div>
         </Layer>
 
         {/* interactive ornamental frame, heading on top of it */}
