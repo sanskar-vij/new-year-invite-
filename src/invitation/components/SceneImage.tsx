@@ -1,7 +1,9 @@
 interface Props {
   src: string;
-  /** Top edge and height, in page-width units. */
-  top: number;
+  /** Top edge, in page-width units (ignored when `bottom` is provided). */
+  top?: number;
+  /** Bottom edge, in page-width units, for anchoring foreground art across card ratios. */
+  bottom?: number;
   height: number;
   /** Which edges melt into the navy background. */
   fade?: 'top' | 'both';
@@ -20,7 +22,7 @@ const MASKS = {
  * Scenery layer (cabin, forest, bonfire). Each scene is its own file and its own layer:
  * move, scale or swap it without touching the background, the text or the ornaments.
  */
-export default function SceneImage({ src, top, height, fade = 'top', position = 'center' }: Props) {
+export default function SceneImage({ src, top = 0, bottom, height, fade = 'top', position = 'center' }: Props) {
   const mask = MASKS[fade];
   return (
     <img
@@ -31,7 +33,7 @@ export default function SceneImage({ src, top, height, fade = 'top', position = 
       style={{
         left: 0,
         width: '100cqw',
-        top: `${top}cqw`,
+        ...(bottom !== undefined ? { bottom: `${bottom}cqw` } : { top: `${top}cqw` }),
         height: `${height}cqw`,
         objectFit: 'cover',
         objectPosition: position,

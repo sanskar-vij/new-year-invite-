@@ -61,9 +61,13 @@ function createPuff(ox: number, oy: number, u: number, prewarm = false): SmokePu
 
 /**
  * Volumetric rising chimney smoke rendered via pre-baked sprite blits on a 2D canvas.
+ * Keeps its canvas backing alive when `active` toggles so page reveals settle without a 1-frame flash.
  */
 export default function ChimneySmoke({ x, y, scale = 1, active = true }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const kickRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -81,6 +85,7 @@ export default function ChimneySmoke({ x, y, scale = 1, active = true }: Props) 
     let h = 1;
     let raf = 0;
     let last = 0;
+    let running = false;
     let puffs: SmokePuff[] = [];
 
     const advance = (dt: number) => {
@@ -119,12 +124,15 @@ export default function ChimneySmoke({ x, y, scale = 1, active = true }: Props) 
 
     const resize = () => {
       const rect = parent.getBoundingClientRect();
-      w = Math.max(1, parent.clientWidth || rect.width);
-      h = Math.max(1, parent.clientHeight || rect.height);
-      // Smoke is soft mist, so 1x resolution looks identical with far lower fill cost
-      canvas.width = Math.round(w);
-      canvas.height = Math.round(h);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const nw = parent.clientWidth || rect.width;
+      const nh = parent.clientHeight || rect.height;
+      if (nw < 1 || nh < 1) return;
+      w = nw;
+      h = nh;
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      canvas.width = Math.max(1, Math.round(w * dpr));
+      canvas.height = Math.max(1, Math.round(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const u = (w / 100) * scale;
       const ox = (w / 100) * x;
@@ -135,6 +143,11 @@ export default function ChimneySmoke({ x, y, scale = 1, active = true }: Props) 
     };
 
     const step = (t: number) => {
+      if (!activeRef.current || reduced) {
+        running = false;
+        last = 0;
+        return;
+      }
       if (last && t - last < 28) {
         raf = requestAnimationFrame(step);
         return;
@@ -146,16 +159,31 @@ export default function ChimneySmoke({ x, y, scale = 1, active = true }: Props) 
       raf = requestAnimationFrame(step);
     };
 
+    const kick = () => {
+      if (activeRef.current && !reduced && !running) {
+        running = true;
+        last = 0;
+        raf = requestAnimationFrame(step);
+      }
+    };
+    kickRef.current = kick;
+
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(parent);
-    if (active && !reduced) raf = requestAnimationFrame(step);
+    kick();
 
     return () => {
+      running = false;
+      kickRef.current = null;
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [x, y, scale, active]);
+  }, [x, y, scale]);
+
+  useEffect(() => {
+    if (active) kickRef.current?.();
+  }, [active]);
 
   return <canvas ref={ref} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 block h-full w-full" />;
 }

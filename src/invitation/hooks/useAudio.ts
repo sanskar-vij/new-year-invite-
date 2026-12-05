@@ -277,9 +277,8 @@ export function useAudio(): SoundApi {
       stopSong(false);
     } else {
       unlock();
-      playSong();
     }
-  }, [playSong, stopSong, unlock]);
+  }, [stopSong, unlock]);
 
   return useMemo(
     () => ({ muted, toggle, unlock, pageTurn, chime, sparkle, sealBreak }),

@@ -75,6 +75,7 @@ export default function GlitterYear({
   const hasPlayedRef = useRef(false);
   const timerRef = useRef(0);
   const flashTimerRef = useRef(0);
+  const pulseTimerRef = useRef(0);
   const onTurnCompleteRef = useRef(onTurnComplete);
   onTurnCompleteRef.current = onTurnComplete;
 
@@ -109,13 +110,15 @@ export default function GlitterYear({
     () => () => {
       window.clearTimeout(timerRef.current);
       window.clearTimeout(flashTimerRef.current);
+      window.clearTimeout(pulseTimerRef.current);
     },
     [],
   );
 
   const handleClick = () => {
     setPulse(true);
-    window.setTimeout(() => setPulse(false), 450);
+    window.clearTimeout(pulseTimerRef.current);
+    pulseTimerRef.current = window.setTimeout(() => setPulse(false), 450);
     if (hasTurn) {
       runTurnAnimation(220, false);
     }
@@ -175,7 +178,9 @@ export default function GlitterYear({
         lineHeight: 1,
         fontFamily: 'var(--font-display)',
         fontWeight: 700,
-        letterSpacing: '0.01em',
+        letterSpacing: '0.02em',
+        fontVariantNumeric: 'lining-nums tabular-nums',
+        fontFeatureSettings: '"lnum" 1, "tnum" 1',
       }}
     >
       {onCelebrate || hasTurn ? (

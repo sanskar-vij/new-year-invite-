@@ -16,7 +16,7 @@ import { config, ENTRY_TURN_MS, PAGE_COUNT, TURN_MS } from './config';
 import { content } from './content';
 import Hud from './Hud';
 import { SoundProvider, useAudio } from './hooks/useAudio';
-import { usePageSize } from './hooks/usePageSize';
+import { PageSizeProvider, usePageSize } from './hooks/usePageSize';
 import { useTilt } from './hooks/useTilt';
 import { pageKeys, pages } from './pages';
 
@@ -31,10 +31,12 @@ interface Turn {
   /** Distance from (cx, cy) to the farthest corner of the card. */
   maxR: number;
 }
+
 interface Drag {
   pointerId: number;
   x0: number;
   y0: number;
+  anchorX: number;
   t0: number;
   cx: number;
   cy: number;
@@ -59,10 +61,10 @@ function setClipCircle(el: HTMLElement | null, value: string) {
 }
 
 /**
- * Holds the four pages and performs an expanding circular reveal slide transition.
+ * Holds the five invitation pages and drives the expanding circular portal transition.
  *
- *   swipe / drag ........ a golden-rimmed circle blooms from your touch and expands as you drag
- *   dots, arrows, keys .. programmatic circular reveal with subtle slide motion
+ * Pre-renders adjacent pages in standby slots and drives drag tracking through a damped rAF loop,
+ * so slow pointer drags expand smoothly from 0px without mount hitches, edge gaps, or ring desync.
  */
 export default function PageStage() {
   const [current, setCurrent] = useState(0);
@@ -78,28 +80,29 @@ export default function PageStage() {
   const stageRef = useRef<HTMLDivElement>(null);
   const bookRef = useRef<HTMLDivElement>(null);
   const baseLayerRef = useRef<HTMLDivElement>(null);
-  const baseMotionRef = useRef<HTMLDivElement>(null);
   const baseShadeRef = useRef<HTMLDivElement>(null);
   const revealClipRef = useRef<HTMLDivElement>(null);
-  const revealMotionRef = useRef<HTMLDivElement>(null);
   const entryBlurRef = useRef<HTMLDivElement>(null);
   const ringGroupRef = useRef<SVGGElement>(null);
-  const ringInnerRef = useRef<SVGCircleElement>(null);
+  const ringHaloRef = useRef<SVGCircleElement>(null);
+  const ringCoreRef = useRef<SVGCircleElement>(null);
 
   const sizeRef = useRef({ pw, ph });
   sizeRef.current = { pw, ph };
 
   const progressRef = useRef(0);
+  const dragTargetPRef = useRef(0);
   const busyRef = useRef(false);
   const animRafRef = useRef(0);
+  const dragRafRef = useRef(0);
   const turnRef = useRef<Turn | null>(null);
   const currentRef = useRef(0);
   const dragRef = useRef<Drag | null>(null);
 
   const { chime, pageTurn, unlock } = sound;
-  useTilt(bookRef);
+  useTilt(bookRef, true, turn !== null);
 
-  /** Writes one reveal position (0…1) straight to the DOM — no React re-render per animation frame. */
+  /** Applies one normalized reveal progress (0…1) to the clip portal and synced dual-stroke ring. */
   const applyProgress = useCallback((p: number) => {
     progressRef.current = p;
     const t = turnRef.current;
@@ -110,72 +113,53 @@ export default function PageStage() {
       const circleP = clamp01(p / SPLIT);
       const r = circleP * t.maxR;
       const revealP = p <= SPLIT ? 0 : clamp01((p - SPLIT) / (1 - SPLIT));
-      const circleClip = `circle(${r.toFixed(2)}px at ${t.cx.toFixed(2)}px ${t.cy.toFixed(2)}px)`;
+      const clip = `circle(${r.toFixed(2)}px at ${t.cx.toFixed(2)}px ${t.cy.toFixed(2)}px)`;
 
+      setClipCircle(revealClipRef.current, clip);
       if (entryBlurRef.current) {
-        setClipCircle(entryBlurRef.current, p >= 1 ? '' : circleClip);
-        entryBlurRef.current.style.opacity = (0.76 * (1 - revealP)).toFixed(3);
-      }
-
-      if (revealClipRef.current) {
-        setClipCircle(revealClipRef.current, p >= 1 ? '' : circleClip);
-        const fadedOpacity = 0.2 + 0.16 * circleP + 0.64 * revealP;
-        revealClipRef.current.style.opacity = fadedOpacity.toFixed(3);
-      }
-      if (revealMotionRef.current) {
-        const s = 1 + 0.028 * (1 - revealP);
-        revealMotionRef.current.style.transform = `scale(${s.toFixed(4)})`;
-      }
-      if (baseMotionRef.current) {
-        baseMotionRef.current.style.transform = '';
+        entryBlurRef.current.style.opacity = (0.9 * (1 - revealP)).toFixed(3);
       }
       if (baseShadeRef.current) {
         baseShadeRef.current.style.opacity = '0';
       }
 
-      const ringOpacity = p <= 0.005 || p >= 0.84 ? 0 : Math.sin(Math.PI * clamp01(p / 0.84)) * 0.9;
-      if (ringGroupRef.current) {
-        ringGroupRef.current.style.opacity = ringOpacity.toFixed(3);
-      }
-      if (ringInnerRef.current) ringInnerRef.current.setAttribute('r', r.toFixed(2));
+      const ringOpacity = r < 1 || p >= 0.84 ? 0 : Math.sin(Math.PI * clamp01(p / 0.84)) * 0.92;
+      if (ringGroupRef.current) ringGroupRef.current.style.opacity = ringOpacity.toFixed(3);
+      const rStr = r.toFixed(2);
+      if (ringHaloRef.current) ringHaloRef.current.setAttribute('r', rStr);
+      if (ringCoreRef.current) ringCoreRef.current.setAttribute('r', rStr);
       return;
     }
 
     const r = p * t.maxR;
-    setClipCircle(revealClipRef.current, `circle(${r.toFixed(2)}px at ${t.cx.toFixed(2)}px ${t.cy.toFixed(2)}px)`);
-    if (revealClipRef.current) {
-      revealClipRef.current.style.opacity = '1';
-    }
-
-    if (revealMotionRef.current) {
-      const slideInX = t.dir * 26 * (1 - p);
-      const slideInScale = 1 + 0.035 * (1 - p);
-      revealMotionRef.current.style.transform = `translate3d(${slideInX.toFixed(2)}px, 0, 0) scale(${slideInScale.toFixed(4)})`;
-    }
-
-    if (baseMotionRef.current) {
-      const slideOutX = -t.dir * 16 * p;
-      const slideOutScale = 1 - 0.03 * p;
-      baseMotionRef.current.style.transform = `translate3d(${slideOutX.toFixed(2)}px, 0, 0) scale(${slideOutScale.toFixed(4)})`;
-    }
-
+    const clip = `circle(${r.toFixed(2)}px at ${t.cx.toFixed(2)}px ${t.cy.toFixed(2)}px)`;
+    setClipCircle(revealClipRef.current, clip);
     if (baseShadeRef.current) {
-      baseShadeRef.current.style.opacity = (p * 0.48).toFixed(3);
+      baseShadeRef.current.style.opacity = (p * 0.34).toFixed(3);
     }
 
-    const ringOpacity = p <= 0.005 || p >= 0.995 ? 0 : Math.sin(Math.PI * clamp01(p)) * 0.85;
-    if (ringGroupRef.current) {
-      ringGroupRef.current.style.opacity = ringOpacity.toFixed(3);
-    }
-    if (ringInnerRef.current) ringInnerRef.current.setAttribute('r', r.toFixed(2));
+    const ringOpacity = r < 1 ? 0 : Math.sin(Math.PI * clamp01(p)) * 0.9;
+    if (ringGroupRef.current) ringGroupRef.current.style.opacity = ringOpacity.toFixed(3);
+    const rStr = r.toFixed(2);
+    if (ringHaloRef.current) ringHaloRef.current.setAttribute('r', rStr);
+    if (ringCoreRef.current) ringCoreRef.current.setAttribute('r', rStr);
+  }, []);
+
+  const stopDragLoop = useCallback(() => {
+    cancelAnimationFrame(dragRafRef.current);
+    dragRafRef.current = 0;
   }, []);
 
   const finish = useCallback(
     (t: Turn, completed: boolean) => {
       cancelAnimationFrame(animRafRef.current);
       animRafRef.current = 0;
+      stopDragLoop();
       busyRef.current = false;
       turnRef.current = null;
+      if (!completed) {
+        setClipCircle(revealClipRef.current, '');
+      }
       if (completed) {
         currentRef.current = t.to;
         setCurrent(t.to);
@@ -183,15 +167,16 @@ export default function PageStage() {
         if (t.to > 0) setOpened(true);
       }
       setTurn(null);
-      if (completed) chime();
+      if (completed && !document.hidden) chime();
     },
-    [chime],
+    [chime, stopDragLoop],
   );
 
-  /** Eases the circular reveal to its target state (1 = fully revealed, 0 = closed back to origin). */
+  /** Smoothly eases the portal radius to its resting target (1 = open, 0 = closed). */
   const animateTo = useCallback(
     (target: 0 | 1, t: Turn, fromDrag = false) => {
       cancelAnimationFrame(animRafRef.current);
+      stopDragLoop();
       busyRef.current = true;
       const startP = progressRef.current;
       const dist = Math.abs(target - startP);
@@ -202,7 +187,8 @@ export default function PageStage() {
       }
 
       const baseMs = t.from === 0 ? ENTRY_TURN_MS : TURN_MS;
-      const ms = Math.max(420, baseMs * Math.pow(dist, 0.85));
+      const minMs = target === 0 ? 160 : 340;
+      const ms = Math.max(minMs, baseMs * Math.pow(dist, 0.85));
       const startTime = performance.now();
 
       const step = (now: number) => {
@@ -219,7 +205,7 @@ export default function PageStage() {
 
       animRafRef.current = requestAnimationFrame(step);
     },
-    [applyProgress, finish],
+    [applyProgress, finish, stopDragLoop],
   );
 
   const go = useCallback(
@@ -249,6 +235,7 @@ export default function PageStage() {
       const t: Turn = { from, to, dir, cx, cy, maxR };
 
       progressRef.current = 0;
+      dragTargetPRef.current = 0;
       busyRef.current = true;
       turnRef.current = t;
       setTurn(t);
@@ -265,31 +252,45 @@ export default function PageStage() {
     go(1, { x: w * 0.5, y: h * 0.5 });
   }, [go]);
 
-  // Sync the reveal clip on mount and clear residual inline clip/transform once settled
+  // Synchronously initialize reveal clip or clean up settled layer before paint
   useLayoutEffect(() => {
     if (turn) {
       applyProgress(progressRef.current);
       return;
     }
     setClipCircle(baseLayerRef.current, '');
-    if (baseLayerRef.current) baseLayerRef.current.style.opacity = '1';
-    if (baseMotionRef.current) baseMotionRef.current.style.transform = '';
     if (baseShadeRef.current) baseShadeRef.current.style.opacity = '0';
   }, [turn, applyProgress]);
+
+  // Pre-decode active bitmaps once so circle dragging never decodes a background mid-gesture
+  useEffect(() => {
+    const urls = [
+      ...Object.values(assets.scenes),
+      assets.lighting.stringLights,
+      ...Object.values(assets.ornaments),
+      ...Object.values(assets.architecture),
+      ...Object.values(assets.textures),
+    ];
+    for (const src of urls) {
+      const img = new Image();
+      img.src = src;
+      void img.decode?.().catch(() => {});
+    }
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
-      const onButton = tag === 'BUTTON';
+      const onInteractive = tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY';
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault();
         go(currentRef.current + 1);
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
         go(currentRef.current - 1);
-      } else if ((e.key === ' ' || e.key === 'Enter') && !onButton) {
+      } else if ((e.key === ' ' || e.key === 'Enter') && !onInteractive) {
         e.preventDefault();
         go(currentRef.current + (e.shiftKey ? -1 : 1));
       }
@@ -298,8 +299,35 @@ export default function PageStage() {
     return () => {
       window.removeEventListener('keydown', onKey);
       cancelAnimationFrame(animRafRef.current);
+      cancelAnimationFrame(dragRafRef.current);
     };
   }, [go]);
+
+  /** Runs a gentle 60/120fps damped follower while the pointer drags slowly, eliminating step-jitter. */
+  const startDragLoop = useCallback(() => {
+    if (dragRafRef.current) return;
+    let lastTime = 0;
+    const step = (now: number) => {
+      if (!dragRef.current?.active || !turnRef.current) {
+        dragRafRef.current = 0;
+        return;
+      }
+      const dt = lastTime ? Math.min(48, now - lastTime) / 16.67 : 1;
+      lastTime = now;
+      const target = dragTargetPRef.current;
+      const curr = progressRef.current;
+      const diff = target - curr;
+      if (Math.abs(diff) <= 0.0004) {
+        if (curr !== target) applyProgress(target);
+        dragRafRef.current = 0;
+        return;
+      }
+      const alpha = 1 - Math.pow(0.62, dt);
+      applyProgress(curr + diff * alpha);
+      dragRafRef.current = requestAnimationFrame(step);
+    };
+    dragRafRef.current = requestAnimationFrame(step);
+  }, [applyProgress]);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const targetEl = e.target as Element;
@@ -315,6 +343,7 @@ export default function PageStage() {
       pointerId: e.pointerId,
       x0: e.clientX,
       y0: e.clientY,
+      anchorX: e.clientX,
       t0: performance.now(),
       cx,
       cy,
@@ -328,15 +357,17 @@ export default function PageStage() {
     const dx = e.clientX - d.x0;
     const dy = e.clientY - d.y0;
     if (!d.active) {
-      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
       const to = currentRef.current + (dx < 0 ? 1 : -1);
       if (to < 0 || to >= PAGE_COUNT || busyRef.current) {
         dragRef.current = null;
         return;
       }
-      if (REDUCED) return; // finished with a simple swipe on release
+      if (REDUCED) return;
       d.active = true;
+      d.anchorX = e.clientX;
       progressRef.current = 0;
+      dragTargetPRef.current = 0;
       const { pw: w, ph: h } = sizeRef.current;
       const dir: 1 | -1 = dx < 0 ? 1 : -1;
       const cx = currentRef.current === 0 ? w * 0.5 : d.cx;
@@ -351,24 +382,27 @@ export default function PageStage() {
       } catch {
         /* capture is a nicety */
       }
+      return;
     }
     const t = turnRef.current;
     if (!t) return;
     const width = stageRef.current?.clientWidth || window.innerWidth;
     const dragSpan = Math.max(240, Math.min(width * 0.72, sizeRef.current.pw * 1.15));
-    const signedDx = t.dir === 1 ? -dx : dx;
+    const netDx = e.clientX - d.anchorX;
+    const signedDx = t.dir === 1 ? -netDx : netDx;
     const maxDragP = t.from === 0 ? 0.76 : 1;
-    applyProgress(clamp01(signedDx / dragSpan) * maxDragP);
+    dragTargetPRef.current = clamp01(signedDx / dragSpan) * maxDragP;
+    startDragLoop();
   };
 
   const onPointerEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = dragRef.current;
     if (!d || d.pointerId !== e.pointerId) return;
     dragRef.current = null;
+    stopDragLoop();
     const dx = e.clientX - d.x0;
     const dy = e.clientY - d.y0;
     if (!d.active) {
-      // short swipe: reveal without following the finger
       if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.2) {
         go(currentRef.current + (dx < 0 ? 1 : -1), { x: d.cx, y: d.cy });
       } else if (Math.hypot(dx, dy) < 10 && (e.target as Element).closest?.('.card')) {
@@ -384,13 +418,14 @@ export default function PageStage() {
     }
     const t = turnRef.current;
     if (!t) return;
-    const p = progressRef.current;
-    const signedDx = t.dir === 1 ? -dx : dx;
+    const p = Math.max(progressRef.current, dragTargetPRef.current);
+    const netDx = e.clientX - d.anchorX;
+    const signedDx = t.dir === 1 ? -netDx : netDx;
     const velocity = Math.max(0, signedDx) / Math.max(1, performance.now() - d.t0);
     const complete =
       t.from === 0
-        ? p > 0.22 || (velocity > 0.35 && p > 0.06)
-        : p > 0.28 || (velocity > 0.38 && p > 0.08);
+        ? p > 0.2 || (velocity > 0.32 && p > 0.05)
+        : p > 0.25 || (velocity > 0.35 && p > 0.06);
     pageTurn();
     animateTo(complete ? 1 : 0, t, true);
   };
@@ -399,6 +434,7 @@ export default function PageStage() {
     const d = dragRef.current;
     if (!d || d.pointerId !== e.pointerId) return;
     dragRef.current = null;
+    stopDragLoop();
     if (d.active && turnRef.current) animateTo(0, turnRef.current, true);
   };
 
@@ -408,164 +444,188 @@ export default function PageStage() {
   const PrevPage = prev !== null ? pages[prev] : null;
   const NextPage = next !== null ? pages[next] : null;
 
-  const hudH = size.desktop ? 96 : 54;
-  const fitScale = !size.desktop && ph < pw * 2.18 ? Math.max(0.72, ph / (pw * 2.18)) : 1;
+  const hudH = size.hudH;
   const stageStyle = {
     '--hud-h': `${hudH}px`,
+    '--vv-h': `${size.vvH}px`,
     '--tilt-deg': `${config.tilt.maxDeg}deg`,
-    '--page-fit': fitScale.toFixed(4),
   } as CSSProperties;
   const neighbourStyle = (side: 'left' | 'right'): CSSProperties => ({
     width: pw,
     height: ph,
-    [side]: `calc(50% - ${Math.round(pw * 1.42 + 24)}px)`,
+    [side]: `calc(50% - ${Math.round(pw * 1.54 + 28)}px)`,
   });
   const arrowStyle = (side: 'left' | 'right'): CSSProperties => ({
-    [side]: `calc(50% - ${pw / 2 + 78}px)`,
+    [side]: `${Math.max(10, Math.round(size.vw / 2 - pw / 2 - 68))}px`,
   });
 
   return (
-    <SoundProvider value={sound}>
-      <div
-        ref={stageRef}
-        className={size.desktop ? 'stage' : 'stage is-mobile'}
-        style={stageStyle}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerCancel}
-      >
-        <div className="backdrop" aria-hidden="true">
-          <Starfield />
-        </div>
-        <GoldDefs />
+    <PageSizeProvider value={size}>
+      <SoundProvider value={sound}>
+        <div
+          ref={stageRef}
+          className={size.mobile ? 'stage is-mobile' : 'stage'}
+          style={stageStyle}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerCancel}
+        >
+          <div className="backdrop" aria-hidden="true">
+            <Starfield />
+          </div>
+          <GoldDefs />
 
-        {size.showNeighbours && PrevPage && prev !== null && (
-          <button
-            type="button"
-            data-no-drag=""
-            className="neighbour neighbour-left"
-            style={neighbourStyle('left')}
-            onClick={() => go(prev)}
-            aria-label={`Previous page: ${LABELS[prev]}`}
-          >
-            <PrevPage active={false} opened={opened} />
-          </button>
-        )}
-        {size.showNeighbours && NextPage && next !== null && (
-          <button
-            type="button"
-            data-no-drag=""
-            className="neighbour neighbour-right"
-            style={neighbourStyle('right')}
-            onClick={() => go(next)}
-            aria-label={`Next page: ${LABELS[next]}`}
-          >
-            <NextPage active={false} opened={opened} />
-          </button>
-        )}
+          {size.showNeighbours && PrevPage && prev !== null && (
+            <button
+              type="button"
+              data-no-drag=""
+              className="neighbour neighbour-left"
+              style={neighbourStyle('left')}
+              onClick={() => go(prev)}
+              aria-label={`Previous page: ${LABELS[prev]}`}
+            >
+              <PrevPage active={false} settled={false} opened={opened} />
+            </button>
+          )}
+          {size.showNeighbours && NextPage && next !== null && (
+            <button
+              type="button"
+              data-no-drag=""
+              className="neighbour neighbour-right"
+              style={neighbourStyle('right')}
+              onClick={() => go(next)}
+              aria-label={`Next page: ${LABELS[next]}`}
+            >
+              <NextPage active={false} settled={false} opened={opened} />
+            </button>
+          )}
 
-        <div ref={bookRef} className="book" style={{ width: pw, height: ph }}>
-          <div
-            className="card"
-            style={{ width: pw, height: ph }}
-            role="region"
-            aria-label={`Invitation page ${activeIndex + 1} of ${PAGE_COUNT}: ${LABELS[activeIndex]}`}
-          >
-            {pages.map((Page, i) => {
-              const isBase = turn ? i === turn.from : i === current;
-              const isReveal = turn ? i === turn.to : false;
-              if (!isBase && !isReveal) return null;
-              const revealZ = turn?.from === 0 ? 2 : 3;
-              return (
-                <div
-                  key={i}
-                  ref={isReveal ? revealClipRef : baseLayerRef}
-                  className={isReveal ? 'slide-layer slide-reveal' : 'slide-layer slide-base'}
-                  style={{ zIndex: isReveal ? revealZ : 1 }}
-                  aria-hidden={turn ? !isReveal : false}
-                >
-                  <div ref={isReveal ? revealMotionRef : baseMotionRef} className="slide-motion">
+          <div ref={bookRef} className="book" style={{ width: pw, height: ph }}>
+            <div
+              className="card"
+              style={{ width: pw, height: ph }}
+              role="region"
+              aria-label={`Invitation page ${activeIndex + 1} of ${PAGE_COUNT}: ${LABELS[activeIndex]}`}
+            >
+              {pages.map((Page, i) => {
+                const isBase = turn ? i === turn.from : i === current;
+                const isReveal = turn ? i === turn.to : false;
+                const isAdjacent = Math.abs(i - current) <= 1;
+                if (!isBase && !isReveal && !isAdjacent) return null;
+
+                const roleClass = isReveal
+                  ? 'slide-layer slide-reveal'
+                  : isBase
+                    ? 'slide-layer slide-base'
+                    : 'slide-layer slide-standby';
+
+                const slotStyle: CSSProperties = isReveal
+                  ? {
+                      zIndex: 3,
+                      visibility: 'visible',
+                      clipPath: 'circle(0px at 50% 50%)',
+                    }
+                  : isBase
+                    ? { zIndex: 1, visibility: 'visible' }
+                    : { zIndex: 0, visibility: 'hidden', pointerEvents: 'none' };
+
+                return (
+                  <div
+                    key={i}
+                    ref={isReveal ? revealClipRef : isBase ? baseLayerRef : undefined}
+                    className={roleClass}
+                    style={slotStyle}
+                    aria-hidden={!isBase && !isReveal ? true : turn ? !isReveal : false}
+                  >
                     <Page
-                      active={turn === null}
-                      settled={turn === null}
+                      active={isBase}
+                      settled={isBase && turn === null}
                       opened={opened}
                       onEnter={i === 0 ? handleEnter : undefined}
                     />
+                    {isReveal && turn?.from === 0 && (
+                      <div ref={entryBlurRef} className="entry-blur-veil" aria-hidden="true">
+                        <img
+                          src={assets.scenes.entryGate}
+                          alt=""
+                          draggable={false}
+                          className="entry-blur-img select-none"
+                        />
+                        <div className="entry-blur-tint" />
+                      </div>
+                    )}
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
 
-            <div ref={baseShadeRef} className="slide-shade" style={{ zIndex: 2 }} aria-hidden="true" />
+              <div ref={baseShadeRef} className="slide-shade" style={{ zIndex: 2 }} aria-hidden="true" />
 
-            {turn?.from === 0 && (
-              <div ref={entryBlurRef} className="entry-blur-veil" style={{ zIndex: 3 }} aria-hidden="true">
-                <img
-                  src={assets.scenes.entryGate}
-                  alt=""
-                  draggable={false}
-                  className="entry-blur-img select-none"
-                />
-                <div className="entry-blur-tint" />
-              </div>
-            )}
-
-            {turn && (
-              <svg className="reveal-ring" viewBox={`0 0 ${pw} ${ph}`} style={{ zIndex: 4 }} aria-hidden="true">
-                <g ref={ringGroupRef} style={{ opacity: 0 }}>
-                  <circle
-                    ref={ringInnerRef}
-                    cx={turn.cx}
-                    cy={turn.cy}
-                    r={0}
-                    fill="none"
-                    stroke="rgba(251, 241, 207, 0.85)"
-                    strokeWidth={2}
-                  />
-                </g>
-              </svg>
-            )}
+              {turn && (
+                <svg className="reveal-ring" viewBox={`0 0 ${pw} ${ph}`} style={{ zIndex: 4 }} aria-hidden="true">
+                  <g ref={ringGroupRef} style={{ opacity: 0 }}>
+                    <circle
+                      ref={ringHaloRef}
+                      cx={turn.cx}
+                      cy={turn.cy}
+                      r={0}
+                      fill="none"
+                      stroke="rgba(251, 241, 207, 0.24)"
+                      strokeWidth={6}
+                    />
+                    <circle
+                      ref={ringCoreRef}
+                      cx={turn.cx}
+                      cy={turn.cy}
+                      r={0}
+                      fill="none"
+                      stroke="rgba(251, 241, 207, 0.88)"
+                      strokeWidth={2}
+                    />
+                  </g>
+                </svg>
+              )}
+            </div>
           </div>
+
+          {size.desktop && !size.showNeighbours && (
+            <>
+              <button
+                type="button"
+                data-no-drag=""
+                className="arrow"
+                style={arrowStyle('left')}
+                disabled={current === 0 || turn !== null}
+                onClick={() => go(current - 1)}
+                aria-label="Previous page"
+              >
+                <Icon name="chevron-left" size={22} tone="current" />
+              </button>
+              <button
+                type="button"
+                data-no-drag=""
+                className="arrow"
+                style={arrowStyle('right')}
+                disabled={current === PAGE_COUNT - 1 || turn !== null}
+                onClick={() => go(current + 1)}
+                aria-label="Next page"
+              >
+                <Icon name="chevron-right" size={22} tone="current" />
+              </button>
+            </>
+          )}
+
+          <Hud
+            current={current}
+            turning={turn !== null}
+            interacted={interacted}
+            desktop={size.desktop}
+            muted={sound.muted}
+            onGo={go}
+            onToggleSound={sound.toggle}
+          />
         </div>
-
-        {size.desktop && !size.showNeighbours && (
-          <>
-            <button
-              type="button"
-              data-no-drag=""
-              className="arrow"
-              style={arrowStyle('left')}
-              disabled={current === 0 || turn !== null}
-              onClick={() => go(current - 1)}
-              aria-label="Previous page"
-            >
-              <Icon name="chevron-left" size={22} tone="current" />
-            </button>
-            <button
-              type="button"
-              data-no-drag=""
-              className="arrow"
-              style={arrowStyle('right')}
-              disabled={current === PAGE_COUNT - 1 || turn !== null}
-              onClick={() => go(current + 1)}
-              aria-label="Next page"
-            >
-              <Icon name="chevron-right" size={22} tone="current" />
-            </button>
-          </>
-        )}
-
-        <Hud
-          current={current}
-          turning={turn !== null}
-          interacted={interacted}
-          desktop={size.desktop}
-          muted={sound.muted}
-          onGo={go}
-          onToggleSound={sound.toggle}
-        />
-      </div>
-    </SoundProvider>
+      </SoundProvider>
+    </PageSizeProvider>
   );
 }

@@ -13,6 +13,7 @@ import StringLights from '../components/StringLights';
 import { Script } from '../components/TextLayer';
 import { content } from '../content';
 import { useSound } from '../hooks/useAudio';
+import { lerp, useStageSize } from '../hooks/usePageSize';
 
 const FAV_STORAGE_KEY = 'ny2027-fav-activities';
 
@@ -33,6 +34,7 @@ function loadFavs(): string[] {
 export default function CelebrationsPage({ active }: { active: boolean }) {
   const c = content.celebrations;
   const { sparkle } = useSound();
+  const { compact: t } = useStageSize();
   const [selected, setSelected] = useState<number | null>(null);
   const [favs, setFavs] = useState<string[]>(loadFavs);
 
@@ -65,19 +67,31 @@ export default function CelebrationsPage({ active }: { active: boolean }) {
   };
 
   const activeItem = selected !== null ? c.activities[selected] : null;
+  const lightsTop = lerp(9, 2.5, t);
+  const topCornerW = lerp(38, 30, t);
+  const bottomCornerW = lerp(34, 25, t);
+  const titleTop = lerp(27, 19.5, t);
+  const titleSize = lerp(12.5, 11, t);
+  const divider1Top = lerp(48, 37, t);
+  const row0Top = lerp(53, 41, t);
+  const rowStep = lerp(14.8, 12.8, t);
+  const divider2Top = row0Top + 4 * rowStep + lerp(18.8, 15.2, t);
+  const panelTop = divider2Top + lerp(5, 4.2, t);
+  const hintTop = divider2Top + lerp(36.5, 31.5, t);
+  const bonfireHeight = lerp(66, 52, t);
 
   return (
     <PageShell pageKey="celebrations" active={active} fireworks={0.85}>
-      <StringLights top={9} />
-      <CornerOrnaments corners={['tl', 'tr']} width={38} />
-      {/* bonfire on the snow */}
+      <StringLights top={lightsTop} />
+      <CornerOrnaments corners={['tl', 'tr']} width={topCornerW} />
+      {/* bonfire anchored at the bottom so it remains visible across all responsive aspect ratios */}
       <Layer depth={1}>
-        <SceneImage src={assets.scenes.bonfire} top={156} height={66} position="center bottom" />
+        <SceneImage src={assets.scenes.bonfire} bottom={0} height={bonfireHeight} position="center bottom" />
       </Layer>
       <div className="page-fit">
         <Layer depth={6}>
-        <Script top={27} size={12.5} lines={[c.title]} />
-        <Divider top={48} />
+        <Script top={titleTop} size={titleSize} lines={[c.title]} />
+        <Divider top={divider1Top} />
 
         {c.activities.map((item, i) => {
           const isSelected = selected === i;
@@ -94,21 +108,21 @@ export default function CelebrationsPage({ active }: { active: boolean }) {
                 isSelected && 'is-selected',
               )}
               style={{
-                top: `${53 + i * 14.8}cqw`,
-                left: '14cqw',
-                width: '72cqw',
-                padding: '1.3cqw 2.6cqw',
+                top: `${row0Top + i * rowStep}cqw`,
+                left: '11cqw',
+                width: '78cqw',
+                padding: `${lerp(1.3, 1.0, t)}cqw 2.4cqw`,
                 borderRadius: '2.2cqw',
               }}
             >
-              <div className="flex items-center" style={{ gap: '4cqw' }}>
+              <div className="flex items-center" style={{ gap: '3.6cqw' }}>
                 <span
                   className="anim-icon-bob inline-flex"
                   style={{ animationDelay: `${i * 0.35}s` }}
                 >
                   <Icon name={item.icon} size="8.2cqw" />
                 </span>
-                <div className="t-serif" style={{ fontSize: '4.65cqw', lineHeight: 1.18, whiteSpace: 'nowrap' }}>
+                <div className="t-serif" style={{ fontSize: '4.25cqw', lineHeight: 1.18, whiteSpace: 'nowrap' }}>
                   {item.lines.map((l, idx) => (
                     <div key={idx}>{l}</div>
                   ))}
@@ -132,13 +146,13 @@ export default function CelebrationsPage({ active }: { active: boolean }) {
           );
         })}
 
-        <Divider top={131} />
+        <Divider top={divider2Top} />
 
         {activeItem ? (
           <div
             data-no-drag=""
             className="interactive-panel anim-pop absolute inset-x-[9cqw] rounded-[3cqw] p-[3.6cqw]"
-            style={{ top: '136cqw' }}
+            style={{ top: `${panelTop}cqw` }}
           >
             <div className="flex items-center justify-between gap-[2cqw]">
               <div className="flex items-center gap-[2.2cqw]">
@@ -194,8 +208,8 @@ export default function CelebrationsPage({ active }: { active: boolean }) {
           </div>
         ) : (
           <>
-            <Script top={136} size={6.6} lines={[...c.message]} lineHeight={1.38} />
-            <div className="absolute inset-x-0 text-center" style={{ top: '167.5cqw' }}>
+            <Script top={panelTop} size={lerp(6.6, 5.8, t)} lines={[...c.message]} lineHeight={1.38} />
+            <div className="absolute inset-x-0 text-center" style={{ top: `${hintTop}cqw` }}>
               <span className="t-serif" style={{ fontSize: '2.9cqw', color: 'rgba(243, 223, 160, 0.72)' }}>
                 Tap any celebration above to preview
               </span>
@@ -217,7 +231,7 @@ export default function CelebrationsPage({ active }: { active: boolean }) {
           ]}
         />
       </Layer>
-      <CornerOrnaments corners={['bl', 'br']} width={34} />
+      <CornerOrnaments corners={['bl', 'br']} width={bottomCornerW} />
     </PageShell>
   );
 }

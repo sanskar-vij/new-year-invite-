@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '../../utils/cn';
 import { assets } from '../assets';
 import ChimneySmoke from '../components/ChimneySmoke';
@@ -17,11 +17,11 @@ interface Props {
 }
 
 const LANTERN_GLOWS = [
-  { x: 10.5, y: 78.5, size: 22, delay: '0s' },
-  { x: 50, y: 84, size: 22, delay: '-0.8s' },
-  { x: 89.5, y: 78.5, size: 22, delay: '-1.5s' },
-  { x: 14, y: 154, size: 20, delay: '-0.4s' },
-  { x: 86, y: 154, size: 20, delay: '-1.9s' },
+  { x: 11.5, y: 86.6, size: 17, delay: '0s', dur: '2.6s' },
+  { x: 50.0, y: 87.0, size: 17, delay: '-0.8s', dur: '3.1s' },
+  { x: 88.7, y: 88.4, size: 17, delay: '-1.5s', dur: '2.8s' },
+  { x: 16.6, y: 153.0, size: 18, delay: '-0.4s', dur: '3.3s' },
+  { x: 84.4, y: 153.8, size: 18, delay: '-1.9s', dur: '2.9s' },
 ];
 
 /**
@@ -32,13 +32,17 @@ const LANTERN_GLOWS = [
 export default function EntryPage({ active, opened = false, onEnter }: Props) {
   const { sealBreak } = useSound();
   const [pressing, setPressing] = useState(false);
+  const pressTimerRef = useRef(0);
+
+  useEffect(() => () => window.clearTimeout(pressTimerRef.current), []);
 
   const handleEnter = () => {
     setPressing(true);
     sealBreak();
     emitFireworkBurst(0.5, 0.28, 'entry', 1.15);
     onEnter?.();
-    window.setTimeout(() => setPressing(false), 300);
+    window.clearTimeout(pressTimerRef.current);
+    pressTimerRef.current = window.setTimeout(() => setPressing(false), 300);
   };
 
   return (
@@ -84,7 +88,7 @@ export default function EntryPage({ active, opened = false, onEnter }: Props) {
         <ChimneySmoke x={54.5} y={100.5} scale={0.58} active={active} />
       </Layer>
 
-      {/* Live warm candlelight halos flickering over the archway & path lanterns */}
+      {/* Live warm candlelight halos centered cleanly inside each archway & path lantern */}
       {LANTERN_GLOWS.map((g, i) => (
         <span
           key={i}
@@ -96,6 +100,7 @@ export default function EntryPage({ active, opened = false, onEnter }: Props) {
             width: `${g.size}cqw`,
             height: `${g.size}cqw`,
             animationDelay: g.delay,
+            animationDuration: g.dur,
           }}
         />
       ))}

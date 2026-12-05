@@ -13,6 +13,7 @@ import StringLights from '../components/StringLights';
 import { Script, Serif } from '../components/TextLayer';
 import { content } from '../content';
 import { useSound } from '../hooks/useAudio';
+import { lerp, useStageSize } from '../hooks/usePageSize';
 
 function downloadIcs() {
   const ics = [
@@ -48,6 +49,7 @@ function downloadIcs() {
 export default function DetailsPage({ active }: { active: boolean }) {
   const c = content.details;
   const { sparkle } = useSound();
+  const { compact: t } = useStageSize();
   const [feedback, setFeedback] = useState<string | null>(null);
   const [showTimeline, setShowTimeline] = useState(false);
   const [showMapLink, setShowMapLink] = useState(false);
@@ -78,7 +80,30 @@ export default function DetailsPage({ active }: { active: boolean }) {
     }
   };
 
-  const rowTops = [119, 134, 146.5];
+  // Synchronized vertical positions with generous separation below the cabin/trees and balanced row gaps.
+  const lightsTop = lerp(9, 2.5, t);
+  const topCornerW = lerp(38, 30, t);
+  const bottomCornerW = lerp(34, 26, t);
+  const introTop = lerp(29, 20, t);
+  const scriptTopY = lerp(35.5, 25.5, t);
+  const scriptSize = lerp(11, 9.8, t);
+  const sceneTop = lerp(47, 34, t);
+  const sceneHeight = lerp(62, 48, t);
+  const scenePosPct = lerp(55, 48, t);
+  const scriptBottomY = lerp(50.5, 37, t);
+  const smokeY = sceneTop + (37.15 - (75 - sceneHeight) * (scenePosPct / 100));
+  const sceneBottom = sceneTop + sceneHeight;
+  const rowFontSize = lerp(4.0, 3.65, t);
+  const rowPadY = lerp(1.5, 1.1, t);
+  const row1Top = sceneBottom + lerp(6.5, 5.2, t);
+  const row2Top = row1Top + lerp(16.5, 14.2, t);
+  const row3Top = row2Top + lerp(11.6, 10.0, t);
+  const rowTops = [row1Top, row2Top, row3Top];
+  const feedbackTop = row3Top + lerp(21.0, 18.2, t);
+  const dividerTop = feedbackTop + lerp(6.8, 5.6, t);
+  const taglineTop = dividerTop + lerp(4.6, 3.6, t);
+  const taglineBottom = taglineTop + lerp(10.0, 8.6, t);
+  const timelineTop = Math.max(20, Math.min(96, row1Top - 22));
   const badges: Record<string, string> = {
     calendar: 'Save',
     clock: 'Timeline',
@@ -88,18 +113,24 @@ export default function DetailsPage({ active }: { active: boolean }) {
 
   return (
     <PageShell pageKey="details" active={active} fireworks={0.85}>
-      <StringLights top={9} />
-      <CornerOrnaments corners={['tl', 'tr']} width={38} />
+      <StringLights top={lightsTop} />
+      <CornerOrnaments corners={['tl', 'tr']} width={topCornerW} />
       {/* cabin among the pines */}
       <Layer depth={1}>
-        <SceneImage src={assets.scenes.cabinPath} top={50} height={66} fade="both" position="center 55%" />
-        <ChimneySmoke x={64.4} y={82.2} scale={0.72} active={active} />
+        <SceneImage
+          src={assets.scenes.cabinPath}
+          top={sceneTop}
+          height={sceneHeight}
+          fade="both"
+          position={`center ${scenePosPct.toFixed(1)}%`}
+        />
+        <ChimneySmoke x={64.4} y={smokeY} scale={lerp(0.72, 0.58, t)} active={active} />
       </Layer>
       <div className="page-fit">
         <Layer depth={6}>
-        <Serif top={30.5} size={5.6} lines={[c.intro]} />
-        <Script top={37.5} size={11} lines={[c.scriptTop]} />
-        <Script top={53.5} size={11} lines={[c.scriptBottom]} />
+        <Serif top={introTop} size={lerp(5.6, 5.2, t)} lines={[c.intro]} />
+        <Script top={scriptTopY} size={scriptSize} lines={[c.scriptTop]} />
+        <Script top={scriptBottomY} size={scriptSize} lines={[c.scriptBottom]} />
 
         {c.schedule.map((row, i) => (
           <button
@@ -110,17 +141,17 @@ export default function DetailsPage({ active }: { active: boolean }) {
             className="interactive-row absolute flex items-center justify-between text-left"
             style={{
               top: `${rowTops[i] ?? 119}cqw`,
-              left: '14cqw',
-              width: '72cqw',
-              padding: '1.6cqw 2.6cqw',
+              left: '11cqw',
+              width: '78cqw',
+              padding: `${rowPadY}cqw 2.4cqw`,
               borderRadius: '2.2cqw',
             }}
           >
             <div className="flex items-center" style={{ gap: '3.6cqw' }}>
               <span className="anim-icon-bob inline-flex" style={{ animationDelay: `${i * 0.45}s` }}>
-                <Icon name={row.icon} size="7.2cqw" />
+                <Icon name={row.icon} size={`${lerp(7.2, 6.4, t)}cqw`} />
               </span>
-              <div className="t-serif" style={{ fontSize: '4.35cqw', lineHeight: 1.22, whiteSpace: 'nowrap' }}>
+              <div className="t-serif" style={{ fontSize: `${rowFontSize}cqw`, lineHeight: 1.22, whiteSpace: 'nowrap' }}>
                 {row.lines.map((l, idx) => (
                   <div key={idx}>{l}</div>
                 ))}
@@ -144,7 +175,7 @@ export default function DetailsPage({ active }: { active: boolean }) {
         {/* Action feedback & quick map link */}
         <div
           className="absolute inset-x-0 flex items-center justify-center gap-[2.2cqw]"
-          style={{ top: '164.5cqw' }}
+          style={{ top: `${feedbackTop}cqw` }}
           data-no-drag=""
         >
           {feedback ? (
@@ -184,17 +215,17 @@ export default function DetailsPage({ active }: { active: boolean }) {
           )}
         </div>
 
-        <Divider top={172} />
-        <Script top={177} size={8.2} lines={[c.taglineTop]} />
-        <Script top={188} size={8.2} lines={[c.taglineBottom]} />
+        <Divider top={dividerTop} />
+        <Script top={taglineTop} size={lerp(8.2, 7.6, t)} lines={[c.taglineTop]} />
+        <Script top={taglineBottom} size={lerp(8.2, 7.6, t)} lines={[c.taglineBottom]} />
       </Layer>
 
       {/* Evening Timeline Overlay */}
       {showTimeline && (
         <div
           data-no-drag=""
-          className="interactive-panel anim-pop absolute inset-x-[7cqw] z-20 rounded-[3.2cqw] p-[4.5cqw]"
-          style={{ top: '96cqw' }}
+          className="interactive-panel timeline-panel anim-pop absolute inset-x-[7cqw] z-20 rounded-[3.2cqw] p-[4.5cqw]"
+          style={{ top: `${timelineTop}cqw` }}
           role="dialog"
           aria-label="Evening timeline"
         >
@@ -245,7 +276,7 @@ export default function DetailsPage({ active }: { active: boolean }) {
           ]}
         />
       </Layer>
-      <CornerOrnaments corners={['bl', 'br']} width={34} />
+      <CornerOrnaments corners={['bl', 'br']} width={bottomCornerW} />
     </PageShell>
   );
 }

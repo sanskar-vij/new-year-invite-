@@ -14,7 +14,8 @@ interface Props {
 
 /**
  * Two interactive golden lanterns flanking the year.
- * Clicking a lantern toggles its warm candlelight glow and sends a burst of sparks.
+ * Features a gentle breeze sway, warm pulsing aura, and live dancing candle flame inside the glass.
+ * Clicking toggles candlelight glow and launches sparks.
  */
 export default function Lanterns({ bottom = 1.5, width = 24, inset = 1, pageKey }: Props) {
   const [litLeft, setLitLeft] = useState(true);
@@ -36,6 +37,7 @@ export default function Lanterns({ bottom = 1.5, width = 24, inset = 1, pageKey 
 
   const renderLantern = (side: 'left' | 'right', lit: boolean, delay?: string) => {
     const pos = side === 'left' ? { left: `${inset}cqw` } : { right: `${inset}cqw` };
+    const swayDelay = side === 'right' ? '-2.9s' : '0s';
     return (
       <button
         key={side}
@@ -53,25 +55,33 @@ export default function Lanterns({ bottom = 1.5, width = 24, inset = 1, pageKey 
           ...pos,
         }}
       >
-        <Glow
-          src={assets.lighting.lanternGlow}
-          className={lit ? 'lantern-glow absolute inset-0 h-full w-full' : 'absolute inset-0 h-full w-full'}
-          style={{
-            objectFit: 'contain',
-            animationDelay: delay,
-            opacity: lit ? undefined : 0.08,
-            transition: 'opacity 320ms ease',
-          }}
-        />
-        <Cutout
-          src={assets.lighting.lantern}
-          className="absolute inset-0 h-full w-full"
-          style={{
-            objectFit: 'contain',
-            filter: lit ? undefined : 'brightness(0.62) saturate(0.75)',
-            transition: 'filter 320ms ease',
-          }}
-        />
+        <span className="lantern-sway relative block h-full w-full" style={{ animationDelay: swayDelay }}>
+          <Glow
+            src={assets.lighting.lanternGlow}
+            className={lit ? 'lantern-glow absolute inset-0 h-full w-full' : 'absolute inset-0 h-full w-full'}
+            style={{
+              objectFit: 'contain',
+              animationDelay: delay,
+              opacity: lit ? undefined : 0.08,
+              transition: 'opacity 320ms ease',
+            }}
+          />
+          <Cutout
+            src={assets.lighting.lantern}
+            className="absolute inset-0 h-full w-full"
+            style={{
+              objectFit: 'contain',
+              filter: lit ? undefined : 'brightness(0.62) saturate(0.75)',
+              transition: 'filter 320ms ease',
+            }}
+          />
+          {/* Soft warm flame shimmer aligned directly over the candle wick inside the glass */}
+          <span
+            aria-hidden="true"
+            className={lit ? 'lantern-flame is-lit' : 'lantern-flame'}
+            style={{ animationDelay: delay }}
+          />
+        </span>
       </button>
     );
   };

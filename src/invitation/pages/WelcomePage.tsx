@@ -5,7 +5,6 @@ import CornerOrnaments from '../components/CornerOrnaments';
 import { emitGrandFinale } from '../components/Fireworks';
 import GoldenMotes from '../components/GoldenMotes';
 import GlitterYear from '../components/GlitterYear';
-import Lanterns from '../components/Lanterns';
 import Layer from '../components/Layer';
 import PageShell from '../components/PageShell';
 import PineBranches from '../components/PineBranches';
@@ -15,58 +14,73 @@ import StringLights from '../components/StringLights';
 import { Caps, Display, Script } from '../components/TextLayer';
 import { content } from '../content';
 import { useSound } from '../hooks/useAudio';
+import { lerp, useStageSize } from '../hooks/usePageSize';
 
 /**
  * PAGE 1 — WELCOME COVER
- * Layers, back to front: navy starry background · fireworks · cabin scene · floating golden particles ·
- * live countdown · interactive 3D "2027" · pine branches · string lights · headings · sparkles ·
- * corner ornaments · interactive lanterns.
+ * Layers match vertically across viewport heights so headings, cabin, chimney smoke,
+ * and 2026 -> 2027 flip never collide.
  */
 export default function WelcomePage({ active, settled = true }: { active: boolean; settled?: boolean }) {
   const c = content.cover;
   const { sealBreak } = useSound();
+  const { compact: t } = useStageSize();
 
   const handleCelebrateYear = useCallback(() => {
     sealBreak();
     emitGrandFinale('cover');
   }, [sealBreak]);
 
+  const lightsTop = lerp(1.5, 0.5, t);
+  const pineWidth = lerp(66, 54, t);
+  const sceneTop = lerp(40, 14, t);
+  const kickerTop = lerp(31, 21.5, t);
+  const titleTop = lerp(35.5, 25.5, t);
+  const titleSize = lerp(13, 11.6, t);
+  const scriptTop = lerp(50, 38.5, t);
+  const scriptSize = lerp(19, 16.6, t);
+  const subtitleTop = lerp(75, 59, t);
+  const yearTop = lerp(166, 134, t);
+  const yearSize = lerp(30, 26, t);
+
   return (
     <PageShell pageKey="cover" active={active}>
-      {/* snowy cabin */}
+      {/* snowy cabin & locked chimney smoke */}
       <Layer depth={1}>
-        <SceneImage src={assets.scenes.cabinHero} top={40} height={182} position="center 0%" />
-        <ChimneySmoke x={65.9} y={115.2} scale={1.15} active={active} />
+        <div className="pointer-events-none absolute left-0 w-full" style={{ top: `${sceneTop}cqw`, height: '182cqw' }}>
+          <SceneImage src={assets.scenes.cabinHero} top={0} height={182} position="center 0%" />
+          <ChimneySmoke x={65.9} y={75.2} scale={1.15} active={active} />
+        </div>
       </Layer>
       {/* floating golden particles */}
       <Layer depth={4}>
         <GoldenMotes />
       </Layer>
-      {/* foreground typography & interactive year scaled to stay within short mobile screens */}
+      {/* foreground typography & interactive year */}
       <div className="page-fit">
         {/* 3D golden year turning 2026 -> 2027; tap to replay & burst fireworks */}
         <Layer depth={7}>
           <GlitterYear
-            top={169}
-            size={30}
+            top={yearTop}
+            size={yearSize}
             fromText="2026"
             text={c.year}
-            settled={settled}
+            settled={active && settled}
             onCelebrate={handleCelebrateYear}
             onTurnComplete={handleCelebrateYear}
           />
         </Layer>
         {/* headings */}
         <Layer depth={6}>
-          <Caps top={31} size={3.3} lines={[c.kicker]} className="anim-float-soft" />
-          <Display top={35.5} size={13} lines={[c.title]} className="anim-title-glow" />
-          <Script top={50} size={19} lines={[c.script]} className="anim-float-soft" />
-          <Caps top={75} size={3.2} lines={[...c.subtitle]} lineHeight={1.55} />
+          <Caps top={kickerTop} size={lerp(3.3, 3.0, t)} lines={[c.kicker]} className="anim-float-soft" />
+          <Display top={titleTop} size={titleSize} lines={[c.title]} className="anim-title-glow" />
+          <Script top={scriptTop} size={scriptSize} lines={[c.script]} className="anim-float-soft" />
+          <Caps top={subtitleTop} size={lerp(3.2, 3.0, t)} lines={[...c.subtitle]} lineHeight={1.55} />
         </Layer>
       </div>
       {/* pine branches, then the lights hanging in front of them */}
-      <PineBranches />
-      <StringLights top={1.5} />
+      <PineBranches width={pineWidth} />
+      <StringLights top={lightsTop} />
       {/* sparkles */}
       <Layer depth={5}>
         <Sparkles
@@ -79,10 +93,8 @@ export default function WelcomePage({ active, settled = true }: { active: boolea
           ]}
         />
       </Layer>
-      {/* bottom corner ornaments … */}
-      <CornerOrnaments corners={['bl', 'br']} width={34} />
-      {/* … and interactive lanterns standing in front of them */}
-      <Lanterns pageKey="cover" />
+      {/* bottom corner ornaments */}
+      <CornerOrnaments corners={['bl', 'br']} width={lerp(34, 24, t)} />
     </PageShell>
   );
 }

@@ -1,31 +1,36 @@
 import { useEffect, useRef } from 'react';
 import { config } from '../config';
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 interface Spark {
   x: number;
   y: number;
-  px: number;
-  py: number;
   vx: number;
   vy: number;
+  trail: Point[];
   life: number;
   max: number;
   color: string;
   w: number;
   tw: number;
-  /** Glitter sparks slow down, drift down and twinkle instead of streaking. */
+  /** Glitter sparks slow down gently, drift, and twinkle as soft orbs instead of streaking long tails. */
   glitter: boolean;
 }
+
 interface Rocket {
   x: number;
   y: number;
-  px: number;
-  py: number;
   vx: number;
   vy: number;
+  trail: Point[];
   apex: number;
   color: string;
 }
+
 interface Flash {
   x: number;
   y: number;
@@ -33,10 +38,10 @@ interface Flash {
   r: number;
 }
 
-const PALETTE = ['#f8e7b3', '#ecd28a', '#ffd98a', '#f0b35a'];
-const WHITE = '#fff8e6';
+const PALETTE = ['#f8e7b3', '#ecd28a', '#ffd98a', '#f0b35a', '#ffe7a3'];
+const WHITE = '#fff9eb';
 const TAU = Math.PI * 2;
-const FLASH_FRAMES = 9;
+const FLASH_FRAMES = 10;
 
 interface Props {
   /** Only the page that is on screen animates. */
@@ -55,6 +60,24 @@ interface BurstDetail {
 }
 
 function makeFlashSprite(): HTMLCanvasElement {
+  const s = 96;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const g = c.getContext('2d');
+  if (g) {
+    const grad = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    grad.addColorStop(0, 'rgba(255, 250, 232, 0.82)');
+    grad.addColorStop(0.28, 'rgba(248, 224, 158, 0.42)');
+    grad.addColorStop(0.68, 'rgba(232, 184, 86, 0.1)');
+    grad.addColorStop(1, 'rgba(232, 184, 86, 0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, s, s);
+  }
+  return c;
+}
+
+function makeSparkGlowSprite(): HTMLCanvasElement {
   const s = 64;
   const c = document.createElement('canvas');
   c.width = s;
@@ -62,8 +85,10 @@ function makeFlashSprite(): HTMLCanvasElement {
   const g = c.getContext('2d');
   if (g) {
     const grad = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-    grad.addColorStop(0, 'rgba(255, 244, 214, 0.72)');
-    grad.addColorStop(1, 'rgba(255, 244, 214, 0)');
+    grad.addColorStop(0, 'rgba(255, 252, 240, 1)');
+    grad.addColorStop(0.22, 'rgba(255, 234, 174, 0.85)');
+    grad.addColorStop(0.55, 'rgba(236, 194, 96, 0.24)');
+    grad.addColorStop(1, 'rgba(236, 194, 96, 0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, s, s);
   }
@@ -84,8 +109,8 @@ export function emitGrandFinale(pageKey?: string) {
 }
 
 /**
- * Golden fireworks on a transparent canvas — sleeps between bursts so zero GPU frames
- * are wasted when the sky is calm.
+ * HiDPI vector + soft glow-sprite golden fireworks.
+ * Clears cleanly per frame (no destination-out quantization blocks) and sleeps between bursts.
  */
 export default function Fireworks({ active, intensity = 1, pageKey }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -98,12 +123,12 @@ export default function Fireworks({ active, intensity = 1, pageKey }: Props) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const flashSprite = makeFlashSprite();
+    const glowSprite = makeSparkGlowSprite();
     let w = 1;
     let h = 1;
     let raf = 0;
     let launchTimer = 0;
     let last = 0;
-    let idleTicks = 0;
     let running = false;
     const sparks: Spark[] = [];
     const rockets: Rocket[] = [];
@@ -114,13 +139,13 @@ export default function Fireworks({ active, intensity = 1, pageKey }: Props) {
       const rect = parent.getBoundingClientRect();
       w = Math.max(1, parent.clientWidth || rect.width);
       h = Math.max(1, parent.clientHeight || rect.height);
-      canvas.width = Math.round(w);
-      canvas.height = Math.round(h);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.max(1, Math.round(w * dpr));
+      canvas.height = Math.max(1, Math.round(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
     const kick = () => {
-      idleTicks = 0;
       if (!running) {
         running = true;
         last = 0;
@@ -130,27 +155,26 @@ export default function Fireworks({ active, intensity = 1, pageKey }: Props) {
 
     const burstAt = (bx: number, by: number, color: string, scale = 1) => {
       const s = w / 360;
-      const count = Math.round((48 + Math.random() * 18) * intensity * scale);
+      const count = Math.round((46 + Math.random() * 16) * intensity * scale);
       for (let i = 0; i < count && sparks.length < maxSparks; i++) {
-        const a = (i / count) * TAU + (Math.random() - 0.5) * 0.7;
-        const sp = (0.6 + Math.random() ** 2 * 2.6) * s * Math.min(1.2, scale);
-        const glitter = Math.random() < 0.3;
+        const a = (i / count) * TAU + (Math.random() - 0.5) * 0.55;
+        const speed = (0.7 + Math.random() ** 1.8 * 2.55) * s * Math.min(1.2, scale);
+        const glitter = Math.random() < 0.34;
         sparks.push({
           x: bx,
           y: by,
-          px: bx,
-          py: by,
-          vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp,
+          vx: Math.cos(a) * speed,
+          vy: Math.sin(a) * speed,
+          trail: [{ x: bx, y: by }],
           life: 0,
-          max: glitter ? 62 + Math.random() * 52 : 38 + Math.random() * 34,
-          color: glitter || Math.random() < 0.2 ? WHITE : color,
-          w: (glitter ? 1.1 : 1.6) * s,
+          max: glitter ? 64 + Math.random() * 48 : 42 + Math.random() * 34,
+          color: glitter || Math.random() < 0.22 ? WHITE : color,
+          w: (glitter ? 1.15 : 1.45) * s,
           tw: Math.random() * TAU,
           glitter,
         });
       }
-      flashes.push({ x: bx, y: by, life: 0, r: 28 * s * scale });
+      flashes.push({ x: bx, y: by, life: 0, r: 30 * s * scale });
       kick();
     };
 
@@ -160,15 +184,15 @@ export default function Fireworks({ active, intensity = 1, pageKey }: Props) {
       launchTimer = window.setTimeout(() => {
         if (rockets.length < 2) {
           const s = w / 360;
-          const x = w * (0.14 + Math.random() * 0.72);
+          const x = w * (0.16 + Math.random() * 0.68);
+          const y0 = h + 6;
           rockets.push({
             x,
-            y: h + 6,
-            px: x,
-            py: h + 6,
-            vx: (Math.random() - 0.5) * 0.5 * s,
-            vy: -(12.5 + Math.random() * 2) * s,
-            apex: h * (0.04 + Math.random() * 0.17),
+            y: y0,
+            vx: (Math.random() - 0.5) * 0.45 * s,
+            vy: -(12.2 + Math.random() * 2) * s,
+            trail: [{ x, y: y0 }],
+            apex: h * (0.06 + Math.random() * 0.16),
             color: PALETTE[(Math.random() * PALETTE.length) | 0],
           });
           kick();
@@ -186,31 +210,38 @@ export default function Fireworks({ active, intensity = 1, pageKey }: Props) {
     };
 
     const step = (t: number) => {
-      const dt = last ? Math.min(50, t - last) / 16.67 : 1;
+      const dt = last ? Math.min(48, t - last) / 16.67 : 1;
       const s = w / 360;
       last = t;
 
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = 'rgba(0,0,0,0.26)';
-      ctx.fillRect(0, 0, w, h);
+      ctx.clearRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
 
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
-        r.px = r.x;
-        r.py = r.y;
         r.x += r.vx * dt;
         r.y += r.vy * dt;
         r.vy += 0.115 * s * dt;
-        ctx.globalAlpha = 0.85;
-        ctx.strokeStyle = '#fff1c9';
-        ctx.lineWidth = 1.6 * s;
-        ctx.beginPath();
-        ctx.moveTo(r.px, r.py + 9 * s);
-        ctx.lineTo(r.x, r.y);
-        ctx.stroke();
+        r.trail.push({ x: r.x, y: r.y });
+        if (r.trail.length > 7) r.trail.shift();
+
+        for (let j = 1; j < r.trail.length; j++) {
+          const frac = j / r.trail.length;
+          ctx.globalAlpha = frac * 0.72;
+          ctx.strokeStyle = '#ffefc2';
+          ctx.lineWidth = (0.4 + frac * 1.45) * s;
+          ctx.beginPath();
+          ctx.moveTo(r.trail[j - 1].x, r.trail[j - 1].y);
+          ctx.lineTo(r.trail[j].x, r.trail[j].y);
+          ctx.stroke();
+        }
+
+        const headR = 4.6 * s;
+        ctx.globalAlpha = 0.9;
+        ctx.drawImage(glowSprite, r.x - headR, r.y - headR, headR * 2, headR * 2);
+
         if (r.y <= r.apex || r.vy >= -0.6 * s) {
           burstAt(r.x, r.y, r.color, 1);
           rockets.splice(i, 1);
@@ -225,8 +256,8 @@ export default function Fireworks({ active, intensity = 1, pageKey }: Props) {
           continue;
         }
         const k = 1 - f.life / FLASH_FRAMES;
-        const radius = f.r * (0.5 + 0.5 * (1 - k));
-        ctx.globalAlpha = k * 0.85;
+        const radius = f.r * (0.45 + 0.55 * (1 - k));
+        ctx.globalAlpha = k * 0.82;
         ctx.drawImage(flashSprite, f.x - radius, f.y - radius, radius * 2, radius * 2);
       }
 
@@ -237,43 +268,61 @@ export default function Fireworks({ active, intensity = 1, pageKey }: Props) {
           sparks.splice(i, 1);
           continue;
         }
-        p.px = p.x;
-        p.py = p.y;
-        const drag = p.glitter ? 0.94 : 0.96;
+        const drag = Math.pow(p.glitter ? 0.942 : 0.962, dt);
         p.vx *= drag;
-        p.vy = p.vy * drag + (p.glitter ? 0.035 : 0.05) * s * dt;
+        p.vy = p.vy * drag + (p.glitter ? 0.032 : 0.048) * s * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
+        p.trail.push({ x: p.x, y: p.y });
+        const maxTrail = p.glitter ? 4 : 6;
+        if (p.trail.length > maxTrail) p.trail.shift();
+
         const k = 1 - p.life / p.max;
-        const flicker = p.glitter
-          ? Math.sin(p.tw + p.life * 0.9) > 0
-            ? 1
-            : 0.15
-          : p.life > p.max * 0.5
-            ? 0.6 + 0.4 * Math.sin(p.tw + p.life * 0.7)
+        const twinkle = p.glitter
+          ? 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(p.tw + p.life * 0.72), 2)
+          : p.life > p.max * 0.55
+            ? 0.65 + 0.35 * Math.sin(p.tw + p.life * 0.55)
             : 1;
-        ctx.globalAlpha = k * flicker;
-        if (p.glitter) {
-          ctx.fillStyle = p.color;
-          ctx.fillRect(p.x - p.w, p.y - p.w, p.w * 2, p.w * 2);
-        } else {
+        const alpha = k * twinkle;
+
+        if (p.trail.length >= 2) {
           ctx.strokeStyle = p.color;
-          ctx.lineWidth = p.w * (0.4 + 0.6 * k);
+          for (let j = 1; j < p.trail.length; j++) {
+            const frac = j / (p.trail.length - 1);
+            ctx.globalAlpha = alpha * frac * (p.glitter ? 0.45 : 0.78);
+            ctx.lineWidth = p.w * (0.25 + 0.75 * frac) * (0.45 + 0.55 * k);
+            ctx.beginPath();
+            ctx.moveTo(p.trail[j - 1].x, p.trail[j - 1].y);
+            ctx.lineTo(p.trail[j].x, p.trail[j].y);
+            ctx.stroke();
+          }
+        }
+
+        // Smooth radial glow orb instead of rectangular fillRect pixels
+        const orbR = p.w * (p.glitter ? 2.5 : 2.15) * (0.65 + 0.4 * k);
+        ctx.globalAlpha = alpha * (p.glitter ? 0.95 : 0.85);
+        ctx.drawImage(glowSprite, p.x - orbR, p.y - orbR, orbR * 2, orbR * 2);
+
+        // Delicate cross-glint on bright glitter peaks
+        if (p.glitter && twinkle > 0.78 && k > 0.2) {
+          const arm = orbR * 1.15;
+          ctx.globalAlpha = alpha * 0.65;
+          ctx.strokeStyle = WHITE;
+          ctx.lineWidth = Math.max(0.6, 0.55 * s);
           ctx.beginPath();
-          ctx.moveTo(p.px, p.py);
-          ctx.lineTo(p.x, p.y);
+          ctx.moveTo(p.x - arm, p.y);
+          ctx.lineTo(p.x + arm, p.y);
+          ctx.moveTo(p.x, p.y - arm);
+          ctx.lineTo(p.x, p.y + arm);
           ctx.stroke();
         }
       }
 
       ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
       if (rockets.length === 0 && flashes.length === 0 && sparks.length === 0) {
-        idleTicks++;
-        if (idleTicks > 18) {
-          ctx.clearRect(0, 0, w, h);
-          running = false;
-          return;
-        }
+        running = false;
+        return;
       }
       raf = requestAnimationFrame(step);
     };
