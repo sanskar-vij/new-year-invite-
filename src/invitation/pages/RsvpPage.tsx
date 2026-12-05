@@ -4,7 +4,7 @@ import { copyText } from '../../utils/clipboard';
 import { assets } from '../assets';
 import ChimneySmoke from '../components/ChimneySmoke';
 import CornerOrnaments from '../components/CornerOrnaments';
-import { emitGrandFinale } from '../components/Fireworks';
+import { emitFireworkBurst, emitGrandFinale } from '../components/Fireworks';
 import Icon from '../components/Icon';
 import Layer from '../components/Layer';
 import PageShell from '../components/PageShell';

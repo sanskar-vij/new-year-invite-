@@ -1,4 +1,4 @@
-# Dependencies (must be installed cleanly by Vercel on Linux)
+g# Dependencies (must be installed cleanly by Vercel on Linux)
 node_modules/
 
 # Production build outputs
