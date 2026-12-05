@@ -1,0 +1,156 @@
+import { useState } from 'react';
+import { cn } from '../../utils/cn';
+import { assets } from '../assets';
+import ChimneySmoke from '../components/ChimneySmoke';
+import CornerOrnaments from '../components/CornerOrnaments';
+import Fireworks, { emitFireworkBurst } from '../components/Fireworks';
+import GoldenMotes from '../components/GoldenMotes';
+import Layer from '../components/Layer';
+import PageShell from '../components/PageShell';
+import Sparkles from '../components/Sparkles';
+import { useSound } from '../hooks/useAudio';
+
+interface Props {
+  active: boolean;
+  opened?: boolean;
+  onEnter?: () => void;
+}
+
+const LANTERN_GLOWS = [
+  { x: 10.5, y: 78.5, size: 22, delay: '0s' },
+  { x: 50, y: 84, size: 22, delay: '-0.8s' },
+  { x: 89.5, y: 78.5, size: 22, delay: '-1.5s' },
+  { x: 14, y: 154, size: 20, delay: '-0.4s' },
+  { x: 86, y: 154, size: 20, delay: '-1.9s' },
+];
+
+/**
+ * PAGE 0 — ENTRY GATE
+ * Uses the golden snowy archway & "Tap to Enter" design, layered with live starry fireworks,
+ * warm flickering lantern glows, drifting golden motes, snowfall, sparkles, and expanding tap ripples.
+ */
+export default function EntryPage({ active, opened = false, onEnter }: Props) {
+  const { sealBreak } = useSound();
+  const [pressing, setPressing] = useState(false);
+
+  const handleEnter = () => {
+    setPressing(true);
+    sealBreak();
+    emitFireworkBurst(0.5, 0.28, 'entry', 1.15);
+    onEnter?.();
+    window.setTimeout(() => setPressing(false), 300);
+  };
+
+  return (
+    <PageShell pageKey="entry" active={active} fireworks={0}>
+      <div className="entry-fit">
+      {/* Full-width archway entry scene + seamless snow reflection extension at the bottom */}
+      <Layer depth={1}>
+        <img
+          src={assets.scenes.entryGate}
+          alt="New Year Party Invitation Archway"
+          draggable={false}
+          className="absolute left-0 top-0 select-none"
+          style={{ width: '100cqw', height: '178cqw', objectFit: 'cover', objectPosition: 'center top' }}
+        />
+        <img
+          src={assets.scenes.entryGate}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="absolute left-0 select-none"
+          style={{
+            top: '177.2cqw',
+            width: '100cqw',
+            height: '45.5cqw',
+            objectFit: 'cover',
+            objectPosition: 'center bottom',
+            transform: 'scaleY(-1)',
+            opacity: 0.78,
+            WebkitMaskImage:
+              'linear-gradient(to bottom, #000 0%, rgba(0,0,0,0.85) 35%, rgba(0,0,0,0.28) 78%, rgba(0,0,0,0) 100%)',
+            maskImage:
+              'linear-gradient(to bottom, #000 0%, rgba(0,0,0,0.85) 35%, rgba(0,0,0,0.28) 78%, rgba(0,0,0,0) 100%)',
+          }}
+        />
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0"
+          style={{
+            height: '48cqw',
+            background:
+              'linear-gradient(to bottom, rgba(5,14,36,0) 0%, rgba(5,14,36,0.52) 48%, rgba(4,10,24,0.92) 100%)',
+          }}
+        />
+        <ChimneySmoke x={54.5} y={100.5} scale={0.58} active={active} />
+      </Layer>
+
+      {/* Live warm candlelight halos flickering over the archway & path lanterns */}
+      {LANTERN_GLOWS.map((g, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className="glow-screen entry-lantern-halo pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full"
+          style={{
+            left: `${g.x}cqw`,
+            top: `${g.y}cqw`,
+            width: `${g.size}cqw`,
+            height: `${g.size}cqw`,
+            animationDelay: g.delay,
+          }}
+        />
+      ))}
+
+      {/* Golden fireworks in the night sky above the archway */}
+      <Layer
+        depth={2}
+        style={{
+          WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 44%, rgba(0,0,0,0) 74%)',
+          maskImage: 'linear-gradient(to bottom, #000 0%, #000 44%, rgba(0,0,0,0) 74%)',
+        }}
+      >
+        <Fireworks active={active} intensity={0.75} pageKey="entry" />
+      </Layer>
+
+      {/* Floating golden bokeh */}
+      <Layer depth={4}>
+        <GoldenMotes />
+      </Layer>
+
+      {/* Twinkling starlight & lantern sparkles */}
+      <Layer depth={5}>
+        <Sparkles
+          items={[
+            { x: 11, y: 24, size: 3.4, delay: 0.2 },
+            { x: 89, y: 28, size: 4.0, delay: 1.0 },
+            { x: 10, y: 88, size: 3.0, delay: 1.7 },
+            { x: 90, y: 88, size: 3.2, delay: 0.6 },
+            { x: 50, y: 74, size: 3.6, delay: 1.3 },
+            { x: 75, y: 48, size: 2.8, delay: 0.9 },
+          ]}
+        />
+      </Layer>
+
+      {/* Interactive hotspot & expanding tap-ripple rings aligned over the "Tap to Enter" plaque */}
+      <Layer depth={7}>
+        <button
+          type="button"
+          data-no-drag=""
+          onClick={handleEnter}
+          aria-label={opened ? 'Tap to enter invitation again' : 'Tap to enter invitation'}
+          className={cn(
+            'entry-plaque-hotspot absolute left-1/2 flex -translate-x-1/2 items-center justify-center rounded-full border-0 bg-transparent p-0',
+            pressing && 'is-pressed',
+          )}
+          style={{ top: '126cqw', width: '62cqw', height: '31cqw' }}
+        >
+          <span className="entry-plaque-glow" aria-hidden="true" />
+          <span className="entry-tap-ring" aria-hidden="true" />
+          <span className="entry-tap-ring entry-tap-ring-delay" aria-hidden="true" />
+        </button>
+      </Layer>
+      </div>
+
+      <CornerOrnaments corners={['bl', 'br']} width={26} />
+    </PageShell>
+  );
+}
